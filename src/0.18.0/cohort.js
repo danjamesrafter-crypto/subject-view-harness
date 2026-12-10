@@ -84,7 +84,8 @@ async function loadCohort(force) {
 }
 
 /* ---------- derive metrics and flags ---------- */
-function rz(vals) { const m = median(vals); if (m == null) return () => null; const mad = median(vals.filter(v => v != null).map(v => Math.abs(v - m))) * 1.4826 || null; return v => v == null || !mad ? null : (v - m) / mad; }
+/* Robust z with a floor on the spread, so a tight cohort doesn't turn small differences into huge scores. */
+function rz(vals, floor) { const xs = vals.filter(v => v != null && isFinite(v)); if (xs.length < 5) return () => null; const m = median(xs); const sd = Math.max(median(xs.map(v => Math.abs(v - m))) * 1.4826 || 0, floor(m)); return v => v == null || !sd ? null : (v - m) / sd; }
 function cohDerive() {
   const R = Object.values(COH.rows).filter(r => r.visits && r.visits.length);
   R.forEach(r => {
@@ -102,8 +103,13 @@ function cohDerive() {
   });
   /* organ outliers at baseline, robust z across the cohort, organs cut off by the scan edge excluded */
   const Z = {};
-  COH_ORGANS.forEach(([k]) => ["vol", "hu"].forEach(m => { const xs = R.map(r => r.base && r.base[k] && !r.base[k].cut ? r.base[k][m] : null); Z[k + m] = rz(xs); }));
-  R.forEach(r => { r.z = {}; COH_ORGANS.forEach(([k]) => { const o = r.base && r.base[k]; r.z[k] = o && !o.cut ? { vol: Z[k + "vol"](o.vol), hu: Z[k + "hu"](o.hu) } : null; }); });
+  /* Density is compared only among baselines with the same contrast state (contrast lifts organ HU by tens of units). */
+  const cgrp = r => { const v = r.visits[0]; return v && v.ct && v.ct.contrast ? v.ct.contrast : "?"; };
+  COH_ORGANS.forEach(([k]) => {
+    Z[k + "vol"] = rz(R.map(r => r.base && r.base[k] && !r.base[k].cut ? r.base[k].vol : null), m => Math.abs(m) * 0.1);
+    ["Yes", "No", "?"].forEach(g => { Z[k + "hu" + g] = rz(R.filter(r => cgrp(r) === g).map(r => r.base && r.base[k] && !r.base[k].cut ? r.base[k].hu : null), () => 10); });
+  });
+  R.forEach(r => { r.z = {}; COH_ORGANS.forEach(([k]) => { const o = r.base && r.base[k]; r.z[k] = o && !o.cut ? { vol: Z[k + "vol"](o.vol), hu: Z[k + "hu" + cgrp(r)](o.hu) } : null; }); });
   /* same visit dates as another subject -> likely a copy */
   const sig = new Map(); R.forEach(r => { const k = r.visits.map(v => v.date).join("|"); if (r.visits.length > 1) sig.set(k, (sig.get(k) || []).concat([r])); });
   const jobsBySubj = new Map(); (COH.jobs || []).forEach(j => { const sid = (j.parents || {}).subject; if (sid) jobsBySubj.set(sid, (jobsBySubj.get(sid) || []).concat([j])); });
@@ -187,10 +193,11 @@ function cohTimeline(R) {
 }
 function cohWaterfall(R) {
   const rows = R.filter(r => r.nodPct != null).sort((a, b) => b.nodPct - a.nodPct), skip = R.filter(r => r.nodPct == null);
-  const W = 560, H = 240, T = 16, B = 40, lim = Math.max(60, ...rows.map(r => Math.abs(r.nodPct))) * 1.1, Y = p => T + (H - T - B) * (lim - p) / (2 * lim), bw = Math.min(26, (W - 60) / Math.max(rows.length, 1) - 4);
+  const W = 560, H = 250, T = 26, B = 40, lim = Math.min(110, Math.max(60, ...rows.map(r => Math.abs(r.nodPct))) * 1.1), cap = p => Math.max(-lim, Math.min(lim, p)), Y = p => T + (H - T - B) * (lim - p) / (2 * lim), bw = Math.min(26, (W - 60) / Math.max(rows.length, 1) - 4);
   let g = [-30, 0, 20].map(p => `<line x1="40" x2="${W - 4}" y1="${Y(p)}" y2="${Y(p)}" class="${p ? "ref" : "zero"}"/><text x="36" y="${Y(p) + 4}" class="ax" text-anchor="end">${p > 0 ? "+" : ""}${p}%</text>`).join("");
-  rows.forEach((r, i) => { const x = 48 + i * (bw + 4), y0 = Y(0), y1 = Y(r.nodPct), cl = r.nodPct >= 20 ? "up" : r.nodPct <= -30 ? "down" : "flat";
+  rows.forEach((r, i) => { const x = 48 + i * (bw + 4), y0 = Y(0), y1 = Y(cap(r.nodPct)), over = Math.abs(r.nodPct) > lim, cl = r.nodPct >= 20 ? "up" : r.nodPct <= -30 ? "down" : "flat";
     g += `<rect x="${x}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(2, Math.abs(y1 - y0))}" rx="3" class="wf ${cl}" data-csubj="${r.s._id}"><title>${esc(r.s.label)}\n${r.nodPct > 0 ? "+" : ""}${fmt(r.nodPct)}% · ${fmt(r.nodBase, 1)} → ${fmt(r.nodLast, 1)} mL\nBaseline → ${esc(r.nodLastV ? r.nodLastV.label : "")} (day ${r.nodLastV ? r.nodLastV.day : ""})</title></rect>`;
+    if (over) g += `<text x="${x + bw / 2}" y="${(r.nodPct > 0 ? y1 - 4 : y1 + 12)}" class="ax sm" text-anchor="middle">${r.nodPct > 0 ? "+" : ""}${fmt(r.nodPct)}%</text>`;
     g += `<text x="${x + bw / 2}" y="${H - B + 12}" class="ax sm" text-anchor="end" transform="rotate(-50 ${x + bw / 2} ${H - B + 12})">${esc(r.s.label.replace("ACRIN-NSCLC-FDG-PET-", "A-").replace("PD-1-Lung-000", "P-"))}</text>`; });
   return `<div class="card"><div class="card-h"><h3>Lung nodule volume, change from baseline</h3><span class="src">TotalSegmentator lung_nodules · latest usable scan · not a RECIST read</span></div><div class="card-b"><svg class="cohsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Waterfall of nodule volume change">${g}</svg>
     <div class="src">Lines at +20% and −30% are for orientation only (RECIST uses diameters, not volume). ${skip.length ? `Not shown: ${skip.map(r => esc(r.s.label)).join(", ")} (baseline under 1 mL or no follow-up output).` : ""}</div></div></div>`;
@@ -217,7 +224,7 @@ function cohOrgansCard(R) {
   return `<div class="card"><div class="card-h"><h3>Baseline organs compared with the cohort</h3><span class="src" style="display:flex;gap:8px;align-items:center">TotalSegmentator total_statistics.json ·
       <span class="seg"><button class="${m === "vol" ? "on" : ""}" data-coh="om:vol">Volume mL</button><button class="${m === "hu" ? "on" : ""}" data-coh="om:hu">Density HU</button></span></span></div>
     <div class="card-b"><div class="tw"><table class="cohtab heat"><thead><tr><th>Subject</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="src" style="margin-top:8px"><span class="lg"><i style="background:rgba(27,104,250,.7)"></i>below cohort</span><span class="lg"><i style="background:rgba(215,61,61,.7)"></i>above cohort</span> Shaded when 2 SD or more from the cohort median (robust z, median and MAD); bold = 3 SD or more. Kidneys and lungs are summed left + right / five lobes. Low liver HU can mean fatty liver; low L1 HU can mean low bone density. Observations for review, not diagnoses.</div></div></div>`;
+    <div class="src" style="margin-top:8px"><span class="lg"><i style="background:rgba(27,104,250,.7)"></i>below cohort</span><span class="lg"><i style="background:rgba(215,61,61,.7)"></i>above cohort</span> Shaded when 2 SD or more from the cohort median (robust z, median and MAD). Density is compared only with scans of the same contrast state; bold = 3 SD or more. Kidneys and lungs are summed left + right / five lobes. Low liver HU can mean fatty liver; low L1 HU can mean low bone density. Observations for review, not diagnoses.</div></div></div>`;
 }
 function cohCoverage(R) {
   const rows = R.slice().sort((a, b) => a.s.label.localeCompare(b.s.label, undefined, { numeric: true }));
