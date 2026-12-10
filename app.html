@@ -802,7 +802,7 @@ select:focus{border-color:var(--primary-base)}
 <script>
 "use strict";
 /* Subject View — live-data harness (Flywheel extension app). Read-only: makes GET calls only. Contains no data. */
-const VERSION = "subject-view-harness/0.16.6";
+const VERSION = "subject-view-harness/0.17.0"; /* 0.17.0: shared app rail (fw-apps.js) and deep links from other apps (subject, tab, filter) */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const S = { jobData: {}, job: null, rules: undefined, projFailed: undefined, fullLog: false, ext: null, user: null, origin: "", projectId: null, project: null, subjects: [], sessions: [], subj: null, detail: {}, tasks: null, jobs: {}, tab: "overview", q: "", filt: "all", thumbs: {}, hover: null, tagEdit: null, queries: {}, qOpen: {}, qReply: null, qDraft: null, qFilt: "open", fermi: { open: false, thread: [], busy: false }, phi: false, pane: null, calls: [], loading: true, error: null, updated: null, stale: false, fileOpen: {}, logs: {}, ov: {}, rad: {}, radReal: {}, radCohortRun: null, radCohort: null, an: { view: "organ", organ: "liver", sig: "mean", visit: null, cmp: "bl", layer: "organs", fclass: "all", showAll: false } };
 const DIAG_MAX = 60;
@@ -848,7 +848,7 @@ try { if (window.top !== window) document.body.classList.add("embedded"); } catc
   const timer = setTimeout(() => { if (!S.ext) fail("No connection from Flywheel. Open this app from the project's overflow menu inside Flywheel (Launch In Subject View)."); }, 8000);
   window.FW_CHROME = window.FW_CHROME || { /* Flywheel dialog chrome: Custom Apps note claude/extension-dialog-sizing-note.md. fullWidth: updateViewport({width:'100vw'}) after connect (undocumented; host passes strings to MatDialogRef.updateSize; never set height). hideHostClose: needs an Extension SDK newer than 0.14.9 (0.14.9 ignores hideCloseButton); when true, pass it, show our own close and drop the gutter. */ fullWidth: true, hideHostClose: false, initOptions: function (o) { if (this.hideHostClose) o.hideCloseButton = true; return o; }, apply: function (ext) { var d = document.documentElement; d.classList.add('fw-embedded'); if (this.hideHostClose) d.classList.add('fw-own-close'); if (this.fullWidth && ext && typeof ext.updateViewport === 'function') { try { ext.updateViewport({ width: '100vw' }); } catch (e) { if (window.console) console.warn('updateViewport failed', e); } } } };
   Flywheel.initExtension(FW_CHROME.initOptions({ scope: "ReadWrite", validateOrigin: o => /^https:\/\/[a-z0-9.-]+\.flywheel\.io$/.test(o) })).then(ext => {
-    clearTimeout(timer); FW_CHROME.apply(ext); S.ext = ext; S.user = ext.user || null; S.origin = flywheelOrigin(); window.FWAPPS&&FWAPPS.attach(ext,{app:'subject'});
+    clearTimeout(timer); FW_CHROME.apply(ext); S.ext = ext; S.user = ext.user || null; S.origin = flywheelOrigin(); window.FWAPPS&&FWAPPS.attach(ext,{app:'subject',onIntent:function(i){/* X4 deep link from another app: {subject|subjectLabel, tab, filt} */ if(i.subject)S.subj=i.subject; if(i.subjectLabel)S.wantLabel=i.subjectLabel; if(i.tab)S.tab=i.tab; if(i.filt)S.filt=i.filt; if(i.projectId)S.projectId=i.projectId;}});
     const c = ext.container || null; S.opener = c;
     S.projectId = (S.ext.params && S.ext.params.project) || (c && (c.container_type === "project" ? c._id : c.parents && c.parents.project)) || null;
     if (c && c.container_type === "subject") S.subj = c._id;
@@ -869,6 +869,8 @@ async function loadAll(quiet) {
     S.project = await api(`/api/projects/${S.projectId}`);
     S.subjects = listOf(await api(`/api/projects/${S.projectId}/subjects`)).sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true }));
     S.sessions = listOf(await api(`/api/projects/${S.projectId}/sessions`));
+    if (S.wantLabel) { const w = S.subjects.find(x => x.label === S.wantLabel); if (w) S.subj = w._id; S.wantLabel = null; }
+    if (S.subj && !S.subjects.some(x => x._id === S.subj)) S.subj = null;
     if (!S.subj && S.subjects.length) S.subj = S.subjects[0]._id;
     S.loading = false; S.updated = new Date(); S.stale = false; render();
     loadQueries();
