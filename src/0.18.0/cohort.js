@@ -19,7 +19,8 @@ async function cohBlobJson(an, name) {
   const ref = { ...f, file_id: f.file_id || f._id, parent_ref: { type: "analysis", id: an._id }, parents: { ...(an.parents || {}), analysis: an._id } };
   try { return JSON.parse(await (await sdk(`SDK getFileBlob ${name} (${an._id.slice(-6)})`, () => S.ext.getFileBlob(ref))).text()); } catch (e) { return null; }
 }
-const anDone = an => !an.job || (an.job.state || an.job) === "complete";
+/* The analyses list may carry job as an id or without a state: only an explicit non-complete state counts as not done. */
+const anDone = an => { const st = an.job && typeof an.job === "object" ? an.job.state : null; return !st || st === "complete"; };
 const newestWith = (ans, name) => ans.filter(a => anDone(a) && (a.files || []).some(f => f.name === name)).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0] || null;
 
 async function cohLoadSubject(s) {
@@ -115,9 +116,9 @@ function cohDerive() {
     if (r.minGap != null && r.minGap <= 2) F("warn", "Timeline", `Two scans ${r.minGap} day${r.minGap === 1 ? "" : "s"} apart`, "A repeat or same-week scan. Pick one before comparing timepoints.");
     if (r.maxGap != null && r.maxGap > 120) F("info", "Timeline", `${r.maxGap}-day gap between scans`, "Longest interval is over 120 days.");
     r.visits.forEach(v => { if (v.ct && v.ct.lungMm != null && v.ct.lungMm < 150) F("warn", "Scan", `${v.label}: chest only partly covered (${fmt(v.ct.lungMm)} mm of lung)`, "From recist_profile.lung_mm. Lesions above this range are not in the scan, so this visit is left out of the nodule change."); });
-    if (r.thks.length && Math.max(...r.thks) >= 5) F("warn", "Scan", `${fmt(Math.max(...r.thks), 1)} mm slices`, `Cohort median is ${fmt(thkMed, 2)} mm. Thick slices blur small nodules and change volume measurements.`);
+    if (r.thks.length && Math.max(...r.thks) >= Math.max(5, (thkMed || 0) * 1.5)) F("warn", "Scan", `${fmt(Math.max(...r.thks), 1)} mm slices`, `Cohort median is ${fmt(thkMed, 2)} mm. Thick slices blur small nodules and change volume measurements.`);
     else if (r.thks.length > 1 && Math.max(...r.thks) / Math.min(...r.thks) >= 1.5) F("warn", "Scan", `Slice thickness changes ${fmt(Math.min(...r.thks), 1)}–${fmt(Math.max(...r.thks), 1)} mm`, "Measurements across these visits are less comparable.");
-    if (r.kernels.length > 1) F("warn", "Scan", `Kernel changes (${r.kernels.join(" → ")})`, "A sharper kernel raises texture and HU noise; compare density and radiomics across visits with care.");
+    if (r.kernels.length > 1) F("info", "Scan", `Kernel changes (${r.kernels.join(" → ")})`, "A sharper kernel raises texture and HU noise; compare density and radiomics across visits with care.");
     if (r.scanners.length > 1) F("info", "Scan", `Scanner changes (${r.scanners.join(" → ")})`, "Different scanners between visits.");
     if (r.contrasts.length > 1) F("info", "Scan", "Contrast differs between visits", "HU values of organs and lesions are not comparable across these visits.");
     if (r.nodPct != null && r.nodPct >= 20) F("bad", "Tumour", `Nodule volume +${fmt(r.nodPct)}% since baseline`, "TotalSegmentator lung_nodules volume, baseline to latest usable scan. Not a RECIST read.");
