@@ -400,6 +400,26 @@ a.trow{text-decoration:none;color:inherit;cursor:pointer}a.trow:hover{background
 .diag .ok{color:var(--green-base)}.diag .er{color:var(--red-base)}
 .call{border:1px solid var(--separations-base);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px}
 
+
+/* ---------- 0.19.0 shared panel ---------- */
+.kebab{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--typography-muted);font-size:16px;line-height:1;margin-left:4px;vertical-align:middle}
+.kebab:hover{background:var(--slate-hover);color:var(--typography-base)}
+.kebab:focus-visible{outline:2px solid var(--primary-base)}
+h1+.kebab{width:32px;height:32px;font-size:20px;align-self:center}
+.kvgrid>div .kebab,.kv .kebab{opacity:0}.kvgrid>div:hover .kebab,.kvgrid .kebab:focus-visible,.kvgrid .kebab[aria-expanded=true]{opacity:1}
+.kmenu{position:fixed;z-index:60;min-width:200px;background:var(--card-background);border:1px solid var(--separations-base);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);padding:4px;display:flex;flex-direction:column}
+.kmenu-h{font-size:12px;color:var(--typography-muted);padding:6px 10px 4px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kmenu button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;font-size:14px;color:var(--typography-base)}
+.kmenu button:hover,.kmenu button:focus-visible{background:var(--slate-hover)}
+.ptabs{padding:0 16px;border-bottom:1px solid var(--separations-base);flex:none}
+.psec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.psec-h h4{margin:0;font-size:12px;font-weight:500;color:var(--typography-muted)}
+.fflag{display:inline-flex;align-items:center;gap:2px;margin-left:6px;color:var(--red-base);font-size:12px;font-weight:500;vertical-align:middle}
+.atl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.atl li{display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--separations-base);font-size:13px;color:var(--typography-base)}
+.atl li .d{font-family:var(--font-mono);font-size:12px;color:var(--typography-muted)}
+.atl li.q b{color:var(--secondary-base)}
+.atl .t{color:var(--typography-muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.atl pre{font-size:11px;max-height:220px;overflow:auto;background:var(--card-2);padding:8px;border-radius:6px;margin:6px 0 0}
 /* ---------- queries ---------- */
 .qcard{border:1px solid var(--separations-base);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;background:var(--card-background)}
 .qcard.closed{opacity:.75}
@@ -898,6 +918,49 @@ select:focus{border-color:var(--primary-base)}
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function delay(v) { return new Promise(function (ok) { setTimeout(function () { ok(clone(v)); }, 15 + Math.random() * 40); }); }
   function filt(p) { var o = {}; String((p && p.filter) || "").split(",").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); }); return o; }
+  /* 0.19.0: change log, a synthetic baseline form per subject, and sample queries stored where they point. */
+  var changes = {}, rev = 0;
+  function logc(t, id, method, patch, at, origin) { var k = t + ":" + id; (changes[k] = changes[k] || []).push({ created: at || new Date().toISOString(), origin: origin || { type: "user", id: me.email }, method: method, container_type: t, container_id: id, patch: patch, revision: ++rev }); }
+  var SITE = { type: "user", id: "site.coordinator@demo.test" }, DM = { type: "user", id: "data.manager@demo.test" };
+  var HIST = ["Adenocarcinoma", "Squamous cell", "Adenocarcinoma", "Large cell"], STAGE = ["IIIA", "IIIB", "IV", "IIIB"];
+  subjects.forEach(function (s, i) {
+    s.info.baseline_form = { visit: "Screening", ecog: i % 3 === 2 ? 2 : i % 2, smoking_status: i % 4 === 0 ? "Never" : "Former", pack_years: i % 4 === 0 ? 0 : 20 + (i * 7) % 35, histology: HIST[i % 4], stage: STAGE[(i * 3) % 4], pdl1_tps_pct: (i * 17) % 90 + 5 };
+    logc("subject", s._id, "CREATE", { label: s.label, sex: s.sex }, s.created, SITE);
+    logc("subject", s._id, "UPDATE", { info: { baseline_form: s.info.baseline_form } }, "2026-11-05T14:10:00Z", SITE);
+  });
+  sessions.forEach(function (z) { logc("session", z._id, "CREATE", { label: z.label, timestamp: z.timestamp }, z.created, SITE); });
+  Object.keys(acqFull).forEach(function (aid) { var a = acqFull[aid], f = a.files[0];
+    logc("acquisition", aid, "CREATE", { label: a.label }, "2026-11-04T21:28:25Z", SITE);
+    logc("file", f.file_id, "CREATE", { name: f.name, type: f.type }, "2026-11-04T21:28:30Z", SITE);
+    logc("file", f.file_id, "UPDATE", { modality: "CT", classification: f.classification }, "2026-11-04T21:41:02Z", { type: "job", id: "6b00demo00000000000f0c1a" });
+    logc("file", f.file_id, "UPDATE", { info: { header: { dicom: "…" } } }, "2026-11-04T21:39:47Z", { type: "job", id: "6b00demo00000000000f0e2b" }); });
+  function dago(n) { return new Date(Date.now() - n * 864e5).toISOString(); }
+  function bySubj(l) { return subjects.find(function (s) { return s.label === l; }); }
+  function sessOf(l, v) { return sessions.find(function (z) { return z.subject.label === l && z.label === v; }); }
+  function put(sid, home, rec) { var o = home.type === "subject" ? bySubj(sid) : home.type === "session" ? sessions.find(function (z) { return z._id === home.id; }) : acqFull[home.id];
+    var s = typeof sid === "string" && sid.length < 30 && bySubj(sid) ? bySubj(sid) : sid;
+    o.info.fw_queries = (o.info.fw_queries || []).concat([rec]);
+    s.info.fw_query_index = (s.info.fw_query_index || []).concat([{ id: rec.id, status: rec.status, type: rec.type, at: rec.at, anchor: rec.anchor, home: home }]);
+    rec.msgs.forEach(function (m) { logc(home.type, home.id, "UPDATE", { info: { fw_queries: "…" } }, m.at, { type: "user", id: m.user }); });
+    if (home.type === "acquisition") (acqs[o.session] || []).forEach(function (a) { if (a._id === o._id) a.info = o.info; }); }
+  function msg(by, n, kind, text) { return { by: by, at: dago(n), kind: kind, text: text, user: by === "site" ? SITE.id : DM.id }; }
+  (function () {
+    var a = "ACRIN-NSCLC-FDG-PET-039", s39 = bySubj(a), f1 = sessOf(a, "Follow-Up 1"), acq1 = acqFull[(acqs[f1._id] || [])[0]._id];
+    put(a, { type: "session", id: f1._id }, { id: "Q-7K2D1A", from: "dm", type: "Image quality", status: "open", at: dago(9), anchor: { kind: "session", id: f1._id, label: "Follow-Up 1" },
+      msgs: [msg("dm", 9, "raise", "Follow-Up 1: chest CT covers only 135 mm of lung and stops above the lung bases. Please send the full series or confirm the scan was cut short at acquisition.")] });
+    put(a, { type: "subject", id: s39._id }, { id: "Q-7K2D3C", from: "dm", type: "Incorrect value", status: "answered", at: dago(6), value: s39.info.baseline_form.pack_years,
+      anchor: { kind: "field", id: s39._id + "#baseline_form.pack_years", label: "baseline_form.pack_years", ctype: "subject", cid: s39._id, field: "baseline_form.pack_years" },
+      msgs: [msg("dm", 6, "raise", "Pack-years is recorded but smoking history in the source notes says 'never smoked'. Please confirm."), msg("site", 2, "answer", "Source note was wrong; patient is a former smoker. Pack-years stands.")] });
+    put(a, { type: "acquisition", id: acq1._id }, { id: "Q-7K2D2B", from: "dm", type: "Missing data", status: "open", at: dago(4), anchor: { kind: "file", id: acq1._id + "/" + acq1.files[0].name, label: acq1.files[0].name, zid: f1._id, acq: acq1._id, file_id: acq1.files[0].file_id },
+      msgs: [msg("dm", 4, "raise", "This series has 54 slices; the scanner log shows 81. Please re-send the complete DICOM.")] });
+    var p = "PD-1-Lung-00045", z45 = sessOf(p, "Follow-Up 1"), q45 = acqFull[(acqs[z45._id] || [])[0]._id];
+    put(p, { type: "acquisition", id: q45._id }, { id: "Q-7K2F4D", from: "dm", type: "Image quality", status: "answered", at: dago(6), anchor: { kind: "acquisition", id: q45._id, label: q45.label, zid: z45._id },
+      msgs: [msg("dm", 6, "raise", "5.0 mm slices on a different scanner and kernel. The imaging guideline asks for 2.5 mm or less."), msg("site", 1, "answer", "Thin-slice recon was not saved on the scanner. Nothing more to send.")] });
+    var c = "ACRIN-NSCLC-FDG-PET-091", s91 = bySubj(c);
+    put(c, { type: "subject", id: s91._id }, { id: "Q-7K1Z0B", from: "dm", type: "Review needed", status: "closed", at: dago(30), closed_at: dago(26), closed_by: "dm", anchor: { kind: "subject", id: s91._id, label: "Subject" },
+      msgs: [msg("dm", 30, "raise", "Visit dates match QA-001 exactly. Is QA-001 a copy of this subject?"), msg("site", 27, "answer", "Yes, QA-001 is a test copy made at the site."), msg("dm", 26, "close", "Confirmed. QA-001 excluded from analysis.")] });
+  })();
+  function getp(o, p) { return String(p).split(".").reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   var ext = {
     user: me, params: { project: PID }, container: { _id: PID, container_type: "project", label: project.label },
     updateViewport: function () {}, close: function () {},
@@ -912,6 +975,9 @@ select:focus{border-color:var(--primary-base)}
       if (path === "/api/projects/" + PID + "/rules") return delay([]);
       if (path === "/api/gears") return delay([]);
       if (path === "/api/tasks/reader") return delay({ results: [], total: 0 });
+      if ((mm = path.match(/^\/api\/sessions\/(\w+)$/))) return delay(sessions.find(function (z) { return z._id === mm[1]; }) || null);
+      if ((mm = path.match(/^\/api\/changes\/(\w+)\/(\w+)\/fields\/(.+)$/))) { var fld = decodeURIComponent(mm[3]); return delay({ container_type: mm[1], container_id: mm[2], changes: (changes[mm[1] + ":" + mm[2]] || []).filter(function (c) { return getp(c.patch, fld) !== undefined; }).map(function (c) { return { method: c.method, value: getp(c.patch, fld), created: c.created, revision: c.revision, origin: c.origin }; }) }); }
+      if ((mm = path.match(/^\/api\/changes\/(\w+)\/(\w+)$/))) return delay({ container_type: mm[1], container_id: mm[2], changes: changes[mm[1] + ":" + mm[2]] || [] });
       if ((mm = path.match(/^\/api\/subjects\/(\w+)$/))) return delay(subjects.find(function (s) { return s._id === mm[1]; }) || null);
       if ((mm = path.match(/^\/api\/sessions\/(\w+)\/acquisitions$/))) return delay(acqs[mm[1]] || []);
       if ((mm = path.match(/^\/api\/sessions\/(\w+)\/analyses$/))) return delay(anBySess[mm[1]] || []);
@@ -922,7 +988,9 @@ select:focus{border-color:var(--primary-base)}
     },
     getFileBlob: function (ref) { var id = ref && (ref.file_id || ref._id), b = blobs[id]; if (b == null) return Promise.reject(new Error("Demo data has no file content for " + (ref && ref.name))); return delay(null).then(function () { return new Blob([JSON.stringify(b)], { type: "application/json" }); }); },
     getFileText: function (ref) { return ext.getFileBlob(ref).then(function (b) { return b.text(); }); },
-    updateContainerInfo: function () { return delay({}); }, addTag: function () { return delay({}); }, removeTag: function () { return delay({}); }
+    updateContainerInfo: function (c, u) { var t = c.container_type, o = t === "subject" ? subjects.find(function (x) { return x._id === c._id; }) : t === "session" ? sessions.find(function (x) { return x._id === c._id; }) : t === "acquisition" ? acqFull[c._id] : null;
+      if (o && u && u.set) { o.info = o.info || {}; Object.keys(u.set).forEach(function (k) { o.info[k] = clone(u.set[k]); }); if (t === "acquisition") (acqs[o.session] || []).forEach(function (a) { if (a._id === o._id) a.info = o.info; }); var pt = {}; Object.keys(u.set).forEach(function (k) { pt[k] = /fw_query/.test(k) ? "…" : u.set[k]; }); logc(t, c._id, "UPDATE", { info: pt }); }
+      return delay({}); }, getArchiveMembers: function () { return Promise.reject(new Error("Demo · no image")); }, addTag: function () { return delay({}); }, removeTag: function () { return delay({}); }
   };
   window.Flywheel = { initExtension: function () { return Promise.resolve(ext); } };
 })();
@@ -932,9 +1000,9 @@ select:focus{border-color:var(--primary-base)}
 <script>
 "use strict";
 /* Subject View — live-data harness (Flywheel extension app). Read-only: makes GET calls only. Contains no data. */
-const VERSION = "subject-view-harness/0.18.2"; /* 0.18.2: density compared within contrast state, spread floor, capped waterfall. 0.18.1: live gear-output fix. 0.18.0: Cohort overview (opens on launch) and demo mode (?demo=1). 0.17.0: shared app rail (fw-apps.js) and deep links from other apps (subject, tab, filter) */
+const VERSION = "subject-view-harness/0.19.0"; /* 0.19.0: one panel with Details, Queries and Audit Trail tabs (⋮ on subject, series, file, field); queries stored on the container they are about + subject index; record shape shared with Reader Shell. 0.18.2: density compared within contrast state, spread floor, capped waterfall. 0.18.1: live gear-output fix. 0.18.0: Cohort overview (opens on launch) and demo mode (?demo=1). 0.17.0: shared app rail (fw-apps.js) and deep links from other apps (subject, tab, filter) */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { jobData: {}, job: null, rules: undefined, projFailed: undefined, fullLog: false, ext: null, user: null, origin: "", projectId: null, project: null, subjects: [], sessions: [], subj: null, detail: {}, tasks: null, jobs: {}, tab: "overview", q: "", filt: "all", thumbs: {}, hover: null, tagEdit: null, queries: {}, qOpen: {}, qReply: null, qDraft: null, qFilt: "open", fermi: { open: false, thread: [], busy: false }, phi: false, pane: null, calls: [], loading: true, error: null, updated: null, stale: false, fileOpen: {}, logs: {}, ov: {}, rad: {}, radReal: {}, radCohortRun: null, radCohort: null, an: { view: "organ", organ: "liver", sig: "mean", visit: null, cmp: "bl", layer: "organs", fclass: "all", showAll: false } };
+const S = { jobData: {}, job: null, rules: undefined, projFailed: undefined, fullLog: false, ext: null, user: null, origin: "", projectId: null, project: null, subjects: [], sessions: [], subj: null, detail: {}, tasks: null, jobs: {}, obj: null, ptab: "details", pqFilt: "open", menu: null, audit: {}, auditRaw: {}, tab: "overview", q: "", filt: "all", thumbs: {}, hover: null, tagEdit: null, queries: {}, qOpen: {}, qReply: null, qDraft: null, qFilt: "open", fermi: { open: false, thread: [], busy: false }, phi: false, pane: null, calls: [], loading: true, error: null, updated: null, stale: false, fileOpen: {}, logs: {}, ov: {}, rad: {}, radReal: {}, radCohortRun: null, radCohort: null, an: { view: "organ", organ: "liver", sig: "mean", visit: null, cmp: "bl", layer: "organs", fclass: "all", showAll: false } };
 const DIAG_MAX = 60;
 
 const stLabel = v => ({ todo: "To Do", in_progress: "In Progress", complete: "Complete", completed: "Completed", failed: "Failed", pending: "Pending", running: "Running", cancelled: "Cancelled", blocked: "Blocked" })[v] || String(v || "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
@@ -1037,7 +1105,7 @@ async function loadSubject(id, revalidate) {
   await Promise.all(sess.map(async z => { const u = `/api/sessions/${z._id}/acquisitions`; let r = await api(u, null, { soft: true }); if (r == null) { await new Promise(ok => setTimeout(ok, 600)); r = await api(u, null, { soft: true }); } if (r == null) d.acqErr[z._id] = true; else d.acqs[z._id] = listOf(r); }));
   d.jobs = await api("/api/jobs", { filter: `parents.subject=${id}`, limit: 100, sort: "created:desc" }, { soft: true });
   d.jobsOk = d.jobs !== null; d.jobs = listOf(d.jobs);
-  S.detail[id] = d; render();
+  S.detail[id] = d; render(); loadSubjectQueries(id);
 }
 
 /* ---------- derived ---------- */
@@ -1130,7 +1198,7 @@ function sessStatus(z, sid, vIn) {
   if (missing.length) why.push("Missing " + missing.map(c => c.label + (c.fileIssue ? " (files)" : c.min > 1 ? ` (${c.found}/${c.min})` : "")).join(", "));
   else if (z.satisfies_template === false) why.push("Template not satisfied");
   if (failed) why.push(plural(failed, "failed job"));
-  const nq = qOf(sid).filter(q => q.status === "open" && q.target && q.target.id === z._id).length;
+  const nq = qOf(sid).filter(q => q.status === "open" && qInSession(q, z._id)).length;
   const tail = [].concat(open ? [plural(open, "open read")] : [], nq ? [plural(nq, "open query").replace("querys", "queries")] : [], schedule().length && !v ? ["unscheduled visit"] : []);
   if (why.length) return { k: "bad", t: why[0], all: why.concat(tail).join(" · "), missing };
   if (open) return { k: "warn", t: plural(open, "open read"), all: (v && (chk || z.satisfies_template === true) ? "imaging complete · " : "") + tail.join(" · ") };
@@ -1330,11 +1398,11 @@ function header(s, d) {
     (z => ["Acquisitions", d && d.acqs ? acqs.length : "…", d && d.acqs ? `${files} files · ${z ? z.line : ""}` : "loading", "", z ? z.tip : ""])((sizeNeed(s._id), sizeTile(s, d))),
     ["Open Reads", openT ? openT.length : "…", openT ? (openT.map(x => x.task_id).slice(0, 3).join(", ") || "none open") : "loading", openT && openT.length ? "warn" : ""],
     ["Gear Jobs", d && d.jobsOk ? (failed.length ? failed.length + " failed" : d.jobs.length) : d && d.ok ? "n/a" : "…", d && d.jobsOk ? (failed.length ? failed[0].gear_info.name : `${d.jobs.length} jobs, none failed`) : d && d.ok ? "not available via extension" : "loading", failed && failed.length ? "bad" : ""],
-    ["Custom Info", Object.keys(info).filter(k => k !== QKEY && k !== JKEY).length, Object.keys(info).filter(k => k !== QKEY && k !== JKEY).slice(0, 3).join(", ") || "no keys", ""]
+    ["Custom Info", Object.keys(info).filter(k => k !== QKEY && k !== QIDX && k !== JKEY).length, Object.keys(info).filter(k => k !== QKEY && k !== QIDX && k !== JKEY).slice(0, 3).join(", ") || "no keys", ""]
   ];
   return `<section class="shead"><div class="idblock">
       <div class="eyebrow">${esc(S.project ? S.project.label : "")} · subject</div>
-      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>${esc(s.label)}</h1>${s.cohort ? `<span class="pill status-on">${esc(s.cohort)}</span>` : ""}</div>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>${esc(s.label)}</h1>${kebab(`subject|${s._id}|${s.label}`, "Subject: queries, audit trail")}${s.cohort ? `<span class="pill status-on">${esc(s.cohort)}</span>` : ""}</div>
       <div class="facts"><span>${phi([s.firstname, s.lastname].filter(Boolean).join(" "))}</span>${s.sex ? `<span>${esc(s.sex)}</span>` : ""}${s.type ? `<span>${esc(s.type)}</span>` : ""}${s.species ? `<span>${esc(s.species)}</span>` : ""}<span class="mono">${esc(s._id)}</span></div>
       <div class="conds">${tagRow("subject|" + s._id, (d && d.subject && d.subject.tags) || s.tags)}</div>
     </div>
@@ -1373,8 +1441,8 @@ function matrix(s, d) {
     if (key === "tasks") { const tt = t.filter(x => { const sz = sessionOfTask(x, s._id); return sz && sz._id === z._id; }); if (!tt.length) return ""; const open = tt.filter(OPEN).length, done = tt.filter(x => x.status === "completed").length; return `<button class="cell ${open ? "warn" : "ok"}" data-pane="${c.key}|tasks"><span class="g">${open ? open : ic("done-check")}</span>${done} done${open ? " · " + open + " open" : ""}</button>`; }
     if (key === "jobs") { if (!d || !d.jobsOk) return d && d.ok ? `<span class="src">n/a</span>` : ""; const jj = d.jobs.filter(j => (j.parents && j.parents.session === z._id) || (j.destination && j.destination.id === z._id)); if (!jj.length) return ""; const f = openFail(jj).length; return `<button class="cell ${f ? "bad" : "ok"}" data-pane="${c.key}|jobs"><span class="g">${f ? ic("warning") : ic("done-check")}</span>${f ? f + " failed" : jj.length + " done"}</button>`; }
     if (key === "tags") return (z.tags || []).length ? `<button class="cell" data-pane="${c.key}|" title="${esc(z.tags.join(", "))}">${tagRow("session|" + z._id, z.tags.slice(0, 2), { ro: true, sm: true })}${z.tags.length > 2 ? `<span class="muted">+${z.tags.length - 2}</span>` : ""}</button>` : "";
-    if (key === "queries") { const qs = qOf(s._id).filter(q => q.target && q.target.id === z._id), o = qs.filter(q => q.status === "open").length, an = qs.filter(q => q.status === "answered").length; return qs.length ? `<button class="cell ${o ? "info" : an ? "warn" : "ok"}" data-pane="${c.key}|queries"><span class="g">${o || an || ic("done-check")}</span>${o ? o + " open" : ""}${an ? (o ? " · " : "") + an + " answered" : ""}${!o && !an ? "closed" : ""}</button>` : ""; }
-    if (key === "info") { const k = Object.keys(z.info || {}); return k.length ? `<button class="cell info" data-pane="${c.key}|info"><span class="g">${k.length}</span>keys</button>` : ""; }
+    if (key === "queries") { const qs = qOf(s._id).filter(q => qInSession(q, z._id)), o = qs.filter(q => q.status === "open").length, an = qs.filter(q => q.status === "answered").length; return qs.length ? `<button class="cell ${o ? "info" : an ? "warn" : "ok"}" data-pane="${c.key}|queries"><span class="g">${o || an || ic("done-check")}</span>${o ? o + " open" : ""}${an ? (o ? " · " : "") + an + " answered" : ""}${!o && !an ? "closed" : ""}</button>` : ""; }
+    if (key === "info") { const k = Object.keys(z.info || {}).filter(x => x !== QKEY && x !== QIDX); return k.length ? `<button class="cell info" data-pane="${c.key}|info"><span class="g">${k.length}</span>keys</button>` : ""; }
     if (key === "tpl") { if (z.satisfies_template === undefined) return ""; if (z.satisfies_template === null) return `<span class="cell"><span class="g">${ic("minus")}</span>${c.v ? "not evaluated yet" : "no template for this label"}</span>`; return `<span class="cell ${z.satisfies_template ? "ok" : "bad"}"><span class="g">${z.satisfies_template ? ic("done-check") : ic("close")}</span>${z.satisfies_template ? "satisfied" : "not satisfied"}</span>`; }
     return "";
   };
@@ -1411,7 +1479,7 @@ function rowsTable(arr, mask) {
 }
 function infoTab(s, d) {
   if (!d || !d.ok) return `<div class="loading"><span class="spin"></span>Loading…</div>`;
-  const info = (d.subject && d.subject.info) || {}, keys = Object.keys(info).filter(k => k !== QKEY && k !== JKEY);
+  const info = (d.subject && d.subject.info) || {}, keys = Object.keys(info).filter(k => k !== QKEY && k !== QIDX && k !== JKEY);
   const forms = (S.project && S.project.info && S.project.info.forms) || null;
   if (!keys.length) return `<div class="card"><div class="empty-big">No custom info on this subject.<span class="src" style="font-family:var(--font-ui)">EDC forms imported from CSV would appear here as one card per form.</span></div></div>`;
   const phiKey = k => /first.?name|last.?name|date.?of.?birth|dob|email|phone/i.test(k);
@@ -1420,7 +1488,7 @@ function infoTab(s, d) {
       if (isRows(v)) return `<div class="card infocard"><div class="card-h"><h3>${esc(k)}</h3><span class="src">subject.info.${esc(k)} · ${v.length} entr${v.length === 1 ? "y" : "ies"}</span></div>${rowsTable(v, phiKey)}</div>`;
       if (Array.isArray(v)) return `<div class="card infocard"><div class="card-h"><h3>${esc(k)}</h3><span class="src">subject.info.${esc(k)} · ${v.length} item${v.length === 1 ? "" : "s"}</span></div><div class="card-b">${v.length ? `<div class="conds">${v.map(x => `<span class="cond">${esc(cellVal(x))}</span>`).join("")}</div>` : `<span class="muted">None recorded.</span>`}</div></div>`;
       const nested = kv.filter(([, vv]) => isRows(vv)), flat = kv.filter(([, vv]) => !isRows(vv));
-      return `<div class="card infocard"><div class="card-h"><h3>${esc(k)}</h3><span class="src">subject.info.${esc(k)} · ${kv.length} field${kv.length === 1 ? "" : "s"}</span></div>${nested.map(([kk, vv]) => `<div class="card-b" style="padding-bottom:0"><div class="k" style="font-size:12px;color:var(--ink-3)">${esc(kk)} · ${vv.length}</div></div>${rowsTable(vv, phiKey)}`).join("")}${flat.length ? `<div class="card-b"><div class="kvgrid">` : ""}${flat.slice(0, 60).map(([kk, vv]) => `<div><div class="k">${esc(kk)}</div><div class="v ${typeof vv === "number" ? "mono" : ""}">${phiKey(kk) && !S.phi ? `<span class="phi">••••••</span>` : esc(cellVal(vv))}</div></div>`).join("")}${flat.length ? `</div>${flat.length > 60 ? `<div class="src">${flat.length - 60} more fields</div>` : ""}</div>` : ""}</div>`; }).join("");
+      return `<div class="card infocard"><div class="card-h"><h3>${esc(k)}</h3><span class="src">subject.info.${esc(k)} · ${kv.length} field${kv.length === 1 ? "" : "s"}</span></div>${nested.map(([kk, vv]) => `<div class="card-b" style="padding-bottom:0"><div class="k" style="font-size:12px;color:var(--ink-3)">${esc(kk)} · ${vv.length}</div></div>${rowsTable(vv, phiKey)}`).join("")}${flat.length ? `<div class="card-b"><div class="kvgrid">` : ""}${flat.slice(0, 60).map(([kk, vv]) => `<div><div class="k">${esc(kk)}${(fp => qFlag(q => q.target && q.target.type === "field" && q.target.cid === s._id && q.target.field === fp) + kebab(`field|subject|${s._id}|${fp}`, "Field: queries, audit trail"))(v && typeof v === "object" && !Array.isArray(v) ? k + "." + kk : k)}</div><div class="v ${typeof vv === "number" ? "mono" : ""}">${phiKey(kk) && !S.phi ? `<span class="phi">••••••</span>` : esc(cellVal(vv))}</div></div>`).join("")}${flat.length ? `</div>${flat.length > 60 ? `<div class="src">${flat.length - 60} more fields</div>` : ""}</div>` : ""}</div>`; }).join("");
 }
 function diagTab() {
   setTimeout(() => tcCount().then(n => { const e = document.getElementById("tcN"); if (e) e.textContent = n == null ? "storage unavailable" : n + " stored"; }), 0);
@@ -1435,6 +1503,8 @@ function diagTab() {
 function paneRaw() {
   const host = document.getElementById("paneHost");
   if (S.job) { jobPane(); return; }
+  if (S.obj && S.obj.sid && S.obj.sid !== S.subj) S.obj = null;
+  if (S.obj) { objPaneRaw(host); return; }
   if (!S.pane) { host.innerHTML = ""; return; }
   const s = S.subjects.find(x => x._id === S.subj), d = S.detail[S.subj], cols = visitsFor(S.subj), i = cols.findIndex(c => c.key === S.pane.z), col = cols[i], z = col && col.z, r = S.pane.r;
   if (!col) { host.innerHTML = ""; return; }
@@ -1443,7 +1513,7 @@ function paneRaw() {
   const reqList = (v, as, srv, pend) => { const chk = as ? checkVisit(v, as, srv) : v.reqs.map(r => ({ label: r.L.text, min: r.min, found: 0, ok: false, pending: true }));
     return chk.map(k => `<div class="req ${k.pending ? "miss" : k.ok ? "ok" : "bad"}"><span class="g">${k.pending ? "" : k.ok ? ic("done-check") : ic("close")}</span><b>${esc(k.label)}</b>${k.min > 1 ? `<span class="muted">min ${k.min}</span>` : ""}${!k.pending && !k.ok && z ? `<button class="ibtn" style="margin-left:auto" data-raise="session|${z._id}|${esc(z.label)}|Missing series|${esc(z.label + ": the " + v.label + " template requires " + k.label + ", which is not in Flywheel. Please upload it or confirm it was not acquired.")}">Raise Query</button>` : ""}<span class="mono">${k.pending ? (pend || "expected") : k.ok ? k.found + " acq" : k.fileIssue ? "required files missing" : k.found ? k.found + " of " + k.min : "missing"}</span></div>`).join(""); };
   if (!z) {
-    host.innerHTML = `<aside class="pane" role="dialog" aria-label="${esc(col.v.label)}"><header><div style="display:flex;align-items:center;gap:8px"><nav class="bc"><button data-act="closePane">${esc(s.label)}</button>${ic("chevron-forward","sep")}<b>${esc(col.v.label)}</b></nav><span style="flex:1"></span>${nav}</div>
+    host.innerHTML = `<aside class="pane" role="dialog" aria-label="${esc(col.v.label)}"><header><div style="display:flex;align-items:center;gap:8px"><nav class="bc"><button data-obj="subject|${s._id}|${esc(s.label)}">${esc(s.label)}</button>${ic("chevron-forward","sep")}<b>${esc(col.v.label)}</b></nav><span style="flex:1"></span>${nav}</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="vst-pill" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3)"><i class="vd miss"></i>Not received</span><span class="src">Scheduled visit ${col.v.i + 1} of ${schedule().length}</span></div></header>
       <div class="body"><section class="psec"><h4>Expected when this visit arrives</h4>${reqList(col.v, null)}</section>
       <section class="psec"><h4>How this is matched</h4><span class="muted" style="font-size:13px">A session whose label ${col.v.L && col.v.L.rx ? "matches the pattern" : "is exactly"} <span class="mono">${esc(col.v.L ? col.v.L.text : col.v.label)}</span> fills this visit. None found for ${esc(s.label)}. No visit window is defined in the template, so the app can't say whether it's overdue.</span></section></div></aside>`;
@@ -1453,18 +1523,18 @@ function paneRaw() {
   const shown = r && r.startsWith("mod:") ? as.filter(a => acqMod(a) === r.slice(4)) : as;
   const t = (tasksForSubject(S.subj) || []).filter(x => { const sz = sessionOfTask(x, S.subj); return sz && sz._id === z._id; });
   const jj = d && d.jobsOk ? d.jobs.filter(j => (j.parents && j.parents.session === z._id) || (j.destination && j.destination.id === z._id)) : [];
-  const files = a => (a.files || []).map(f => { const id = a._id + "/" + f.name, open = S.fileOpen[id]; return `<div class="frow"><span class="nm">${esc(f.name)} <span class="muted" style="font-family:var(--font-ui)">· ${esc(f.type || "")} · ${fmtSize(f.size)}</span></span><span class="acts"><a class="ibtn vbtn" href="${v3Link(z._id)}" target="_blank" rel="noopener" title="Launch in Viewer (OHIF V3, new tab)" aria-label="Launch in Viewer">${VIEWER_IC}</a><button class="ibtn" data-fmeta="${esc(id)}">${open ? "Hide" : "Details"}</button></span>${open ? `<div class="fmeta"><dl class="kv"><dt>Modality</dt><dd>${esc(f.modality || "—")}</dd><dt>Classification</dt><dd>${esc(Object.entries(f.classification || {}).map(([k, v]) => k + ": " + [].concat(v).join(", ")).join(" · ") || "—")}</dd><dt>Created</dt><dd class="mono">${dt(f.created)}</dd><dt>Info keys</dt><dd>${esc(Object.keys(f.info || {}).slice(0, 8).join(", ") || "—")}</dd></dl></div>` : ""}</div>`; }).join("");
+  const files = a => (a.files || []).map(f => { const id = a._id + "/" + f.name, open = S.fileOpen[id]; return `<div class="frow"><span class="nm">${esc(f.name)} <span class="muted" style="font-family:var(--font-ui)">· ${esc(f.type || "")} · ${fmtSize(f.size)}</span></span><span class="acts"><a class="ibtn vbtn" href="${v3Link(z._id)}" target="_blank" rel="noopener" title="Launch in Viewer (OHIF V3, new tab)" aria-label="Launch in Viewer">${VIEWER_IC}</a>${qFlag(q => q.target && q.target.id === id)}${kebab(`file|${id}|${f.name}|${z._id}|${a._id}|${f.file_id || f._id || ""}`, "File: queries, audit trail")}<button class="ibtn" data-fmeta="${esc(id)}">${open ? "Hide" : "Details"}</button></span>${open ? `<div class="fmeta"><dl class="kv"><dt>Modality</dt><dd>${esc(f.modality || "—")}</dd><dt>Classification</dt><dd>${esc(Object.entries(f.classification || {}).map(([k, v]) => k + ": " + [].concat(v).join(", ")).join(" · ") || "—")}</dd><dt>Created</dt><dd class="mono">${dt(f.created)}</dd><dt>Info keys</dt><dd>${esc(Object.keys(f.info || {}).slice(0, 8).join(", ") || "—")}</dd></dl></div>` : ""}</div>`; }).join("");
   const sec = (h, b) => `<section class="psec"><h4>${h}</h4>${b}</section>`;
   let body = "";
   if (col.v && (!r || r === "req")) { const st = sessStatus(z, S.subj, col.v); body += sec(`Visit requirements <span class="src">${esc(col.v.label)} template · Flywheel says ${z.satisfies_template === true ? "satisfied" : z.satisfies_template === false ? "not satisfied" : "not evaluated"}</span>`, reqList(col.v, d && d.acqs && !(d.acqErr || {})[z._id] ? (d.acqs[z._id] || []) : null, z.satisfies_template === true, (d && d.acqErr || {})[z._id] ? "couldn't load acquisitions" : "loading…") + (z.satisfies_template === false && !(st.missing || []).length && d && d.acqs && !(d.acqErr || {})[z._id] ? `<span class="muted" style="font-size:12px">Flywheel marks this session not satisfied, but every acquisition rule checks out here. The failing rule is probably a file rule (type, classification) this app can't read exactly.</span>` : "")); }
   if (!col.v && schedule().length && !r) body += sec("Visit requirements", `<span class="muted">No session template matches the label <span class="mono">${esc(z.label)}</span>, so this is treated as an unscheduled visit.</span>`);
-  if (!r || r.startsWith("mod:")) body += sec(r ? r.slice(4) : "Acquisitions", (d && d.acqErr || {})[z._id] ? `<span class="muted">Flywheel returned an error for this session's acquisitions (retried once). Use Refresh to try again.</span>` : shown.length ? shown.map(a => { loadThumb(a); return `<div class="acq"><div class="acq-x">${thumbHTML(a, true)}<div class="acq-m"><div class="acq-h" style="padding:0;border:0"><span class="pill" style="background:var(--card-2);color:var(--ink-2)">${esc(acqMod(a))}</span><b>${esc(a.label)}</b><span class="mono muted" style="font-size:12px">${dt(a.timestamp || a.created)}</span></div>${clsSummary(dicomFile(a) || (a.files || [])[0]) ? `<span class="muted" style="font-size:12px">${esc(clsSummary(dicomFile(a) || (a.files || [])[0]))}</span>` : ""}<span class="acq-tags">${(a.files || []).filter(f => (f.tags || []).length).map(f => tagRow("file|" + a._id + "|" + encodeURIComponent(f.name), f.tags, { sm: true, noAdd: true })).join("")}${tagRow("acquisition|" + a._id, a.tags, { sm: true })}</span></div></div>${files(a)}</div>`; }).join("") : `<span class="muted">${d && d.acqs ? "No acquisitions." : "Loading…"}</span>`);
+  if (!r || r.startsWith("mod:")) body += sec(r ? r.slice(4) : "Acquisitions", (d && d.acqErr || {})[z._id] ? `<span class="muted">Flywheel returned an error for this session's acquisitions (retried once). Use Refresh to try again.</span>` : shown.length ? shown.map(a => { loadThumb(a); return `<div class="acq"><div class="acq-x">${thumbHTML(a, true)}<div class="acq-m"><div class="acq-h" style="padding:0;border:0"><span class="pill" style="background:var(--card-2);color:var(--ink-2)">${esc(acqMod(a))}</span><b>${esc(a.label)}</b><span class="mono muted" style="font-size:12px">${dt(a.timestamp || a.created)}</span>${qFlag(q => q.target && (q.target.id === a._id || q.target.acq === a._id))}${kebab(`acquisition|${a._id}|${a.label}|${z._id}`, "Series: queries, audit trail")}</div>${clsSummary(dicomFile(a) || (a.files || [])[0]) ? `<span class="muted" style="font-size:12px">${esc(clsSummary(dicomFile(a) || (a.files || [])[0]))}</span>` : ""}<span class="acq-tags">${(a.files || []).filter(f => (f.tags || []).length).map(f => tagRow("file|" + a._id + "|" + encodeURIComponent(f.name), f.tags, { sm: true, noAdd: true })).join("")}${tagRow("acquisition|" + a._id, a.tags, { sm: true })}</span></div></div>${files(a)}</div>`; }).join("") : `<span class="muted">${d && d.acqs ? "No acquisitions." : "Loading…"}</span>`);
   if (!r || r === "tasks") body += sec("Reader tasks", t.length ? t.map(x => `<a class="frow trow" href="${taskLink(x._id)}" target="_blank" rel="noopener" title="Open ${esc(x.task_id)} in Task Manager (new tab)" style="border:1px solid var(--line-soft);border-radius:8px"><span><span class="mono">${esc(x.task_id)}</span> <span class="muted">· ${esc(x.protocol_label || "")} · ${esc(x.assignee ? x.assignee.id : "unassigned")}</span></span><span class="acts"><span class="st ${esc(x.status)}">${esc(stLabel(x.status))}</span>${ic("open", "topen")}</span></a>`).join("") : `<span class="muted">No reader tasks.</span>`);
   if (!r || r === "jobs") body += sec("Gear jobs", d && d.jobsOk ? (jj.length ? jj.map(j => `<div class="frow" style="border:1px solid var(--line-soft);border-radius:8px"><span>${esc(j.gear_info ? j.gear_info.name : "")} <span class="muted mono">${esc(j.gear_info ? j.gear_info.version : "")}</span></span><span class="acts">${(() => { const ok = j.state === "failed" && (supersededBy(j, d.jobs) || jj.some(x => x.previous_job_id === (j._id || j.id) && x.state === "complete")), ig = j.state === "failed" && jobIgnored(j); return ig ? `<span class="src" title="Ignored by ${esc(ig.by)} on ${esc(dt(ig.at))}">ignored</span><span class="st superseded">Failed</span>` : ok ? `<span class="src" title="A later run of this gear on the same container completed, so no action is needed.">fixed by a later run</span><span class="st superseded">Failed</span>` : `<span class="st ${esc(j.state)}">${esc(stLabel(j.state))}</span>`; })()}<button class="ibtn" data-job="${j._id || j.id}">${j.state === "failed" ? "Troubleshoot" : "Details"}</button></span></div>`).join("") : `<span class="muted">No jobs.</span>`) : `<span class="muted">Jobs not available through the extension proxy.</span>`);
-  if (!r || r === "queries") { const qs = qOf(S.subj).filter(q => q.target && q.target.id === z._id); body += sec(`Queries <button class="ibtn" style="margin-left:auto" data-raise="session|${z._id}|${esc(z.label)}|Other|">${ic("add-new-create")}Raise Query</button>`, qs.length ? qs.map(q => qCard(S.subj, q)).join("") : `<span class="muted">No queries on this visit.</span>`); }
-  if (!r || r === "info") { const kv = flatKV(z.info || {}, "", []); body += sec("Session custom info", kv.length ? `<div class="kvgrid">${kv.filter(([, v]) => !isRows(v)).slice(0, 40).map(([k, v]) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(cellVal(v))}</div></div>`).join("")}</div>${kv.filter(([, v]) => isRows(v)).map(([k, v]) => `<div class="k" style="font-size:12px;color:var(--ink-3);margin-top:8px">${esc(k)} · ${v.length}</div>${rowsTable(v)}`).join("")}` : `<span class="muted">No custom info.</span>`); }
-  host.innerHTML = `<aside class="pane" role="dialog" aria-label="${esc(z.label)}"><header><div style="display:flex;align-items:center;gap:8px"><nav class="bc"><button data-act="closePane">${esc(s.label)}</button>${ic("chevron-forward","sep")}${r ? `<button data-pane="${col.key}|">${esc(z.label)}</button>${ic("chevron-forward","sep")}<b>${esc(r === "req" ? "Visit requirements" : r.replace("mod:", ""))}</b>` : `<b>${esc(z.label)}</b>`}</nav><span style="flex:1"></span>${nav}</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="src">${dt(z.timestamp || z.created)} · ${as.length} acquisitions</span>${tagRow("session|" + z._id, z.tags, { sm: true })}${(st => st.k ? `<span class="vst-pill" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--${st.k}-t)"><i class="vd ${st.k}"></i>${esc(st.all)}</span>` : "")(sessStatus(z, S.subj, col.v))}${r === "tasks" ? `<a class="lnk" style="font-size:12px" href="${taskLink(t.length === 1 ? t[0]._id : "")}" target="_blank" rel="noopener" title="${t.length === 1 ? "Opens this task in Task Manager" : "Task Manager can't be pre-filtered from a link; open a task below to jump straight to it"}">${ic("open")}${t.length === 1 ? "Open Task in Flywheel" : "Open Task Manager"}</a>` : `<a class="lnk" style="font-size:12px" href="${coreLink("sessions", z._id)}" target="_blank" rel="noopener">${ic("open")}Open Session in Flywheel</a>`}</div></header><div class="body">${body}</div></aside>`;
+  const tgtZ = { type: "session", id: z._id, label: z.label }; if (S.ptab === "queries") body = queriesPanel(tgtZ); else if (S.ptab === "audit") body = auditPanel(tgtZ);
+  if (!r || r === "info") { const kv = flatKV(Object.fromEntries(Object.entries(z.info || {}).filter(([x]) => x !== QKEY && x !== QIDX)), "", []); body += sec("Session custom info", kv.length ? `<div class="kvgrid">${kv.filter(([, v]) => !isRows(v)).slice(0, 40).map(([k, v]) => `<div><div class="k">${esc(k)}${qFlag(q => q.target && q.target.type === "field" && q.target.cid === z._id && q.target.field === k)}${kebab(`field|session|${z._id}|${k}`, "Field: queries, audit trail")}</div><div class="v">${esc(cellVal(v))}</div></div>`).join("")}</div>${kv.filter(([, v]) => isRows(v)).map(([k, v]) => `<div class="k" style="font-size:12px;color:var(--ink-3);margin-top:8px">${esc(k)} · ${v.length}</div>${rowsTable(v)}`).join("")}` : `<span class="muted">No custom info.</span>`); }
+  host.innerHTML = `<aside class="pane" role="dialog" aria-label="${esc(z.label)}"><header><div style="display:flex;align-items:center;gap:8px"><nav class="bc"><button data-obj="subject|${s._id}|${esc(s.label)}">${esc(s.label)}</button>${ic("chevron-forward","sep")}${r ? `<button data-pane="${col.key}|">${esc(z.label)}</button>${ic("chevron-forward","sep")}<b>${esc(r === "req" ? "Visit requirements" : r.replace("mod:", ""))}</b>` : `<b>${esc(z.label)}</b>`}</nav><span style="flex:1"></span>${nav}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="src">${dt(z.timestamp || z.created)} · ${as.length} acquisitions</span>${tagRow("session|" + z._id, z.tags, { sm: true })}${(st => st.k ? `<span class="vst-pill" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--${st.k}-t)"><i class="vd ${st.k}"></i>${esc(st.all)}</span>` : "")(sessStatus(z, S.subj, col.v))}${r === "tasks" ? `<a class="lnk" style="font-size:12px" href="${taskLink(t.length === 1 ? t[0]._id : "")}" target="_blank" rel="noopener" title="${t.length === 1 ? "Opens this task in Task Manager" : "Task Manager can't be pre-filtered from a link; open a task below to jump straight to it"}">${ic("open")}${t.length === 1 ? "Open Task in Flywheel" : "Open Task Manager"}</a>` : `<a class="lnk" style="font-size:12px" href="${coreLink("sessions", z._id)}" target="_blank" rel="noopener">${ic("open")}Open Session in Flywheel</a>`}</div></header>${ptabs(tgtZ)}<div class="body">${body}</div></aside>`;
 }
 /* v0.6.2: docked panels re-render in place. The entrance animation plays only when the panel opens or switches to a
    different visit/job; scroll position (and the Fermi input) survive data-driven re-renders. */
@@ -1486,7 +1556,7 @@ function remount(host, key, draw, opts) {
 }
 function pane() {
   const host = document.getElementById("paneHost");
-  const key = S.job ? "job|" + S.job : S.pane ? `${S.subj}|${S.pane.z}|${S.pane.r || ""}` : "";
+  const key = S.job ? "job|" + S.job : S.obj ? "obj|" + tgtKey(S.obj) : S.pane ? `${S.subj}|${S.pane.z}|${S.pane.r || ""}` : "";
   remount(host, key, paneRaw);
 }
 let fermiSig = "";
@@ -3728,36 +3798,100 @@ document.addEventListener("focusin", e => { const c = e.target.closest && e.targ
 document.addEventListener("focusout", e => { if (e.target.closest && e.target.closest("[data-prev]")) { S.hover = null; drawHover(); } });
 document.addEventListener("scroll", () => { if (S.hover) { S.hover = null; drawHover(); } }, true);
 
-/* ---------- QUERIES (concept) ---------- */
-/* Stored on the subject as info.fw_queries (array) via SDK updateContainerInfo. Re-read before every write to
-   narrow last-write-wins. Concept only: no audit trail, no site/DM roles, no lock handling. */
-const QKEY = "fw_queries";
+/* ---------- QUERIES store (0.19.0) ----------
+   Each query is saved in custom info (info.fw_queries) on the container it is about: subject, session or acquisition.
+   Files are stored on their acquisition, form fields on the container that holds the field. The subject keeps a short
+   index (info.fw_query_index) so lists and the cohort can count queries without opening every container.
+   Record shape is shared with Reader Shell 0.11.0: { id, from, type, status, at, anchor:{kind,id,label,...}, value,
+   msgs:[{by, at, text, kind, user}], closed_at, closed_by }. "from"/"by" are role keys, shown as role names.
+   Records written by 0.5-0.18 (old shape, all on the subject) are read as they are and converted on their next write. */
+const QKEY = "fw_queries", QIDX = "fw_query_index";
+const QROLE = { dm: "Data manager", site: "Site", study: "Study team", qa: "QA reviewer", reader: "Reader" };
 const qOf = sid => (S.queries[sid] || []);
 const openQ = q => q.status !== "closed";
+const qPath = h => ({ subject: "/api/subjects/", session: "/api/sessions/", acquisition: "/api/acquisitions/" }[h.type] || "/api/subjects/") + h.id;
+const qHomeKey = h => h.type + ":" + h.id;
+function qHomeOf(t, sid) {
+  if (!t) return { type: "subject", id: sid };
+  if (t.type === "session" || t.type === "acquisition") return { type: t.type, id: t.id };
+  if (t.type === "file") return { type: "acquisition", id: t.acq };
+  if (t.type === "field") return { type: t.ctype, id: t.cid };
+  if (t.type === "job") { const j = ((S.detail[sid] || {}).jobs || []).find(x => jid(x) === t.id), z = j && j.parents && j.parents.session; return z ? { type: "session", id: z } : { type: "subject", id: sid }; }
+  return { type: "subject", id: sid };
+}
+const qLegacy = r => r && !r.msgs && Array.isArray(r.thread);
+function qNorm(r, home, sid) {
+  if (qLegacy(r)) return { ...r, home: home || { type: "subject", id: sid }, raised_by: /@/.test(r.raised_by || "") ? QROLE.dm : r.raised_by, thread: (r.thread || []).map(m => ({ ...m, user: /@/.test(m.by || "") ? m.by : m.user, role: m.kind === "answer" ? "site" : "dm", by: m.kind === "answer" ? QROLE.site : QROLE.dm })) };
+  const a = r.anchor || {}, msgs = r.msgs || [];
+  return { id: r.id, status: r.status, category: r.type, value: r.value, home, closed_at: r.closed_at, closed_by: r.closed_by,
+    target: { ...a, type: a.kind, id: a.id, label: a.label },
+    text: (msgs[0] || {}).text || "", raised_by: QROLE[r.from] || r.from || "", raised_at: r.at, drafted_by: r.drafted_by || null,
+    thread: msgs.map(m => ({ at: m.at, role: m.by, by: QROLE[m.by] || m.by, user: m.user, kind: m.kind, text: m.text })) };
+}
+function qDenorm(q) {
+  const t = q.target || {}, { type, ...rest } = t;
+  return { id: q.id, from: "dm", type: q.category, status: q.status, at: q.raised_at, anchor: { ...rest, kind: type, id: t.id, label: t.label },
+    ...(q.value != null ? { value: q.value } : {}), ...(q.drafted_by ? { drafted_by: q.drafted_by } : {}), ...(q.closed_at ? { closed_at: q.closed_at, closed_by: q.closed_by } : {}),
+    msgs: (q.thread || []).map(m => ({ by: m.role || "dm", at: m.at, text: m.text || "", kind: m.kind, ...(m.user ? { user: m.user } : {}) })) };
+}
+const qIdxRow = (r, home) => ({ id: r.id, status: r.status, type: r.type, at: r.at, anchor: r.anchor, home });
+function qFromSubject(sid, o) {
+  const info = (o && o.info) || {}, me = { type: "subject", id: sid };
+  const own = (info[QKEY] || []).filter(r => r && r.id).map(r => qNorm(r, me, sid));
+  const stubs = (info[QIDX] || []).filter(e => e && e.id && e.home && e.home.type !== "subject").map(e => ({ ...qNorm({ ...e, msgs: [] }, e.home, sid), stub: true }));
+  return own.concat(stubs);
+}
 async function loadQueries() {
   const subs = S.subjects.slice(0, 60);
-  await Promise.all(subs.map(async s => { const d = S.detail[s._id]; const o = d && d.subject && d.subject.info ? d.subject : await api(`/api/subjects/${s._id}`, null, { soft: true }); if (o) S.queries[s._id] = ((o.info || {})[QKEY] || []).filter(q => q && q.id); }));
+  await Promise.all(subs.map(async s => { const d = S.detail[s._id]; const o = d && d.subject && d.subject.info ? d.subject : await api(`/api/subjects/${s._id}`, null, { soft: true }); if (o && !(d && d.qFull)) S.queries[s._id] = qFromSubject(s._id, o); }));
   render();
 }
-async function writeQueries(sid, mutate, label) {
-  const fresh = await api(`/api/subjects/${sid}`, null, { soft: true });
-  const cur = ((fresh && fresh.info) || {})[QKEY] || qOf(sid);
+/* Full records for one subject: the subject's own list plus every container its index points at. */
+async function loadSubjectQueries(sid) {
+  const d = S.detail[sid]; if (!d || !d.subject) return;
+  const base = qFromSubject(sid, d.subject), homes = {};
+  base.filter(q => q.stub).forEach(q => { homes[qHomeKey(q.home)] = q.home; });
+  const got = await Promise.all(Object.values(homes).map(async h => { const o = await api(qPath(h), null, { soft: true }); return o ? (((o.info || {})[QKEY]) || []).filter(r => r && r.id).map(r => qNorm(r, h, sid)) : null; }));
+  let out = base.filter(q => !q.stub);
+  Object.values(homes).forEach((h, i) => { out = out.concat(got[i] || base.filter(q => q.stub && qHomeKey(q.home) === qHomeKey(h))); });
+  S.queries[sid] = out; d.qFull = true; render();
+}
+async function writeQueries(sid, home, mutate, label) {
+  const fresh = await api(qPath(home), null, { soft: true });
+  if (!fresh) throw new Error("couldn't read the " + home.type + " first");
+  const info = fresh.info || {};
+  const cur = (info[QKEY] || []).filter(r => r && r.id).map(r => qLegacy(r) ? qDenorm(qNorm(r, home, sid)) : r);
   const next = mutate(JSON.parse(JSON.stringify(cur)));
-  await sdk(`SDK updateContainerInfo subject ${(S.subjects.find(x => x._id === sid) || {}).label || sid} · ${label}`, () => S.ext.updateContainerInfo({ _id: sid, container_type: "subject", info: (fresh && fresh.info) || {}, label: "" }, { set: { [QKEY]: next } }));
-  S.queries[sid] = next; const d = S.detail[sid]; if (d && d.subject) { d.subject.info = d.subject.info || {}; d.subject.info[QKEY] = next; }
+  const subjLabel = (S.subjects.find(x => x._id === sid) || {}).label || sid;
+  const set = { [QKEY]: next };
+  if (home.type === "subject") set[QIDX] = (info[QIDX] || []).filter(e => e.home && e.home.type !== "subject").concat(next.map(r => qIdxRow(r, home)));
+  await sdk(`SDK updateContainerInfo ${home.type} ${home.type === "subject" ? subjLabel : home.id} · ${label}`, () => S.ext.updateContainerInfo({ _id: home.id, container_type: home.type, info, label: "" }, { set }));
+  if (home.type !== "subject") {
+    const fs = await api(`/api/subjects/${sid}`, null, { soft: true }), si = (fs && fs.info) || {};
+    const idx = (si[QIDX] || []).filter(e => !(e.home && qHomeKey(e.home) === qHomeKey(home))).concat(next.map(r => qIdxRow(r, home)));
+    try { await sdk(`SDK updateContainerInfo subject ${subjLabel} · query index`, () => S.ext.updateContainerInfo({ _id: sid, container_type: "subject", info: si, label: "" }, { set: { [QIDX]: idx } })); const d = S.detail[sid]; if (d && d.subject) { d.subject.info = d.subject.info || {}; d.subject.info[QIDX] = idx; } }
+    catch (e) { toast("Saved, but couldn't update the subject's query index: " + ((e && e.message) || e)); }
+  } else { const d = S.detail[sid]; if (d && d.subject) { d.subject.info = d.subject.info || {}; Object.assign(d.subject.info, set); } }
+  S.queries[sid] = qOf(sid).filter(q => !(q.home && qHomeKey(q.home) === qHomeKey(home))).concat(next.map(r => qNorm(r, home, sid)));
+  S.audit = {};
   render(); return next;
 }
 const newQid = () => "Q-" + Date.now().toString(36).toUpperCase().slice(-6);
+const qMsg = (role, kind, text) => ({ at: new Date().toISOString(), role, by: QROLE[role], user: me(), kind, text: text || "" });
 async function raiseQuery(sid, q) {
-  const item = { id: newQid(), status: "open", category: q.category || "Other", target: q.target, text: q.text, raised_by: me(), raised_at: new Date().toISOString(), drafted_by: q.drafted_by || null, thread: [{ at: new Date().toISOString(), by: me(), kind: "raise", text: q.text }] };
-  try { await writeQueries(sid, arr => arr.concat(item), "raise " + item.id); toast(`Raised ${item.id}`); return item; }
+  const home = qHomeOf(q.target, sid);
+  const item = { id: newQid(), status: "open", category: q.category || "Other", target: q.target, value: q.value, text: q.text, raised_by: QROLE.dm, raised_at: new Date().toISOString(), drafted_by: q.drafted_by || null, thread: [qMsg("dm", "raise", q.text)] };
+  try { await writeQueries(sid, home, arr => arr.concat(qDenorm(item)), "raise " + item.id); toast(`Raised ${item.id}`); return item; }
   catch (e) { toast("Couldn't save the query: " + ((e && e.message) || e)); return null; }
 }
 async function actQuery(sid, id, kind, text) {
-  const st = { answer: "answered", close: "closed", reopen: "open", note: null }[kind];
-  try { await writeQueries(sid, arr => arr.map(q => q.id !== id ? q : { ...q, status: st || q.status, thread: (q.thread || []).concat({ at: new Date().toISOString(), by: me(), kind, text: text || "" }) }), kind + " " + id); toast(`${id} ${kind === "note" ? "updated" : st}`); }
+  const st = { answer: "answered", close: "closed", reopen: "open", note: null }[kind], q0 = qOf(sid).find(q => q.id === id);
+  const home = (q0 && q0.home) || { type: "subject", id: sid }, role = kind === "answer" ? "site" : "dm";
+  try { await writeQueries(sid, home, arr => arr.map(r => { if (r.id !== id) return r; const m = qDenorm({ thread: [qMsg(role, kind, text)] }).msgs[0]; const o = { ...r, status: st || r.status, msgs: (r.msgs || []).concat(m) }; if (kind === "close") { o.closed_at = m.at; o.closed_by = "dm"; } if (kind === "reopen") { delete o.closed_at; delete o.closed_by; } return o; }), kind + " " + id); toast(`${id} ${kind === "note" ? "updated" : st}`); }
   catch (e) { toast("Couldn't update the query: " + ((e && e.message) || e)); }
 }
+/* Is a query on this session or on something inside it (series, file, session field, job on it)? */
+function qInSession(q, zid) { const t = q.target || {}; return t.id === zid || t.zid === zid || (q.home && q.home.type === "session" && q.home.id === zid) || (t.type === "field" && t.cid === zid); }
 /* Checks that suggest a query (not raised until someone clicks Raise) */
 function suggestedQueries(sid) {
   const out = [], d = S.detail[sid], have = qOf(sid).filter(openQ);
@@ -3770,18 +3904,20 @@ function suggestedQueries(sid) {
   if (d && d.jobsOk) openFail(d.jobs).forEach(j => { const zid = (j.parents && j.parents.session) || ""; if (dup(jid(j), "Failed job")) return; const z = S.sessions.find(x => x._id === zid); out.push({ category: "Failed job", target: { type: "job", id: jid(j), label: (j.gear_info || {}).name + (z ? " · " + z.label : "") }, text: `${(j.gear_info || {}).name} ${(j.gear_info || {}).version || ""} failed${z ? " on " + z.label : ""}. Please check the input series; the job can be re-run once it is corrected.`, why: "Gear job failed" }); });
   return out;
 }
-const qTargetLabel = q => q.target ? (q.target.type === "subject" ? "Subject" : q.target.label || q.target.id) : "";
+const qTargetLabel = q => q.target ? (q.target.type === "subject" ? "Subject" : q.target.type === "field" ? "Field · " + q.target.label : q.target.label || q.target.id) : "";
+const qFlag = f => { const n = qOf(S.subj).filter(q => q.status !== "closed" && f(q)).length; return n ? `<span class="fflag" title="${n} open quer${n > 1 ? "ies" : "y"}">${ic("warning")}${n}</span>` : ""; };
 function qCard(sid, q) {
   const open = S.qOpen[q.id], last = (q.thread || [])[q.thread.length - 1];
   return `<div class="qcard ${q.status}"><div class="q-h"><span class="mono">${esc(q.id)}</span><span class="qst ${q.status}">${esc(q.status)}</span><span class="pill" style="background:var(--card-2);color:var(--ink-2)">${esc(q.category)}</span><b>${esc(qTargetLabel(q))}</b><span style="flex:1"></span><span class="src">${esc(q.raised_by || "")} · ${ago(q.raised_at)}${q.drafted_by ? " · drafted by Fermi" : ""}</span></div>
-    <div class="q-t">${esc(q.text)}</div>
+    <div class="q-t">${q.stub ? `<span class="muted">Loading…</span>` : esc(q.text)}</div>
+    ${q.target && q.target.type === "field" ? `<div class="src" style="font-family:var(--font-ui)">Value when raised <b class="mono" style="color:var(--ink)">${esc(String(q.value ?? "—"))}</b> · now <b class="mono" style="color:var(--ink)">${esc(String(fieldValue(q.target) ?? "—"))}</b></div>` : ""}
     ${(q.thread || []).length > 1 ? `<button class="lnkbtn" data-qtoggle="${esc(q.id)}">${open ? "Hide" : "Show"} Thread (${q.thread.length})</button>` : ""}
     ${open ? `<div class="q-thr">${q.thread.map(m => `<div><span class="src">${esc(m.kind)} · ${esc(m.by)} · ${dt(m.at)}</span><div>${esc(m.text || "—")}</div></div>`).join("")}</div>` : ""}
     <div class="q-a">${S.qReply === q.id ? `<textarea data-qtext="${esc(q.id)}" rows="2" placeholder="${q.status === "open" ? "Site response…" : "Note…"}"></textarea>` : ""}
       ${q.status === "open" ? (S.qReply === q.id ? `<button class="ibtn" data-qact="answer" data-q="${esc(q.id)}" data-sid="${sid}">Send Answer</button>` : `<button class="ibtn" data-qreply="${esc(q.id)}">Answer as Site</button>`) : ""}
       ${q.status === "answered" ? `<button class="ibtn" data-qact="close" data-q="${esc(q.id)}" data-sid="${sid}">Close</button><button class="ibtn" data-qact="reopen" data-q="${esc(q.id)}" data-sid="${sid}">Re-Query</button>` : ""}
       ${q.status === "closed" ? `<button class="ibtn" data-qact="reopen" data-q="${esc(q.id)}" data-sid="${sid}">Reopen</button>` : ""}
-      ${q.target && q.target.type === "session" ? `<button class="ibtn" data-pane="${esc(q.target.id)}|">Open Visit</button>` : ""}${q.target && q.target.type === "job" ? `<button class="ibtn" data-job="${esc(q.target.id)}">Open Job</button>` : ""}</div></div>`;
+      ${q.target && q.target.type !== "job" ? `<button class="ibtn" data-qopen="${esc(q.id)}">Open</button>` : ""}${q.target && q.target.type === "job" ? `<button class="ibtn" data-job="${esc(q.target.id)}">Open Job</button>` : ""}</div></div>`;
 }
 function composer(sid) {
   const c = S.qDraft; if (!c || c.sid !== sid) return "";
@@ -3796,11 +3932,177 @@ function queriesTab(s, d) {
   const all = qOf(s._id), f = S.qFilt || "open", shown = all.filter(q => f === "all" ? true : f === "open" ? q.status === "open" : q.status === f).sort((a, b) => String(b.raised_at).localeCompare(String(a.raised_at)));
   const sug = suggestedQueries(s._id);
   const cnt = k => all.filter(q => k === "all" ? true : q.status === k).length;
-  return `<div class="alert discover">${ic("information-circle")}<span><b style="color:var(--secondary-base);font-weight:500">Concept.</b> Queries are saved on the subject in <span class="mono">info.${QKEY}</span> through the extension SDK: shared, but last-write-wins and not audited. A product version needs a Queries object with audit trail, site vs data-manager roles and lock behaviour.</span></div>
-    ${composer(s._id)}
+  return `<div class="alert discover">${ic("information-circle")}<span><b style="color:var(--secondary-base);font-weight:500">Concept.</b> Each query is saved in custom info on what it is about (subject, visit or series; files and form fields on their parent), with a short index on the subject for counts, so Flywheel's audit trail logs every change. Use ⋮ on the subject, a series, a file or a field to open its Queries and Audit Trail. Roles and locking come next.</span></div>
+    ${S.qDraft && S.qDraft.inPanel ? "" : composer(s._id)}
     ${sug.length ? `<div class="card"><div class="card-h"><h3>Suggested by checks</h3><span class="src">${sug.length} · not raised yet</span></div><div class="card-b" style="display:grid;gap:8px">${sug.map((q, i) => `<div class="qsug"><span class="pill" style="background:var(--warn-wash);color:var(--warn-t)">${esc(q.category)}</span><b>${esc(q.target.label)}</b><span class="muted">${esc(q.why)}</span><span style="flex:1"></span><button class="ibtn" data-qsug="${i}">Raise...</button></div>`).join("")}</div></div>` : ""}
     <div class="card"><div class="card-h"><h3>Queries</h3><span class="fchips">${[["open", "Open"], ["answered", "Answered"], ["closed", "Closed"], ["all", "All"]].map(([k, l]) => `<button class="fchip ${f === k ? "on" : ""}" data-qfilt="${k}">${l}<b>${cnt(k)}</b></button>`).join("")}<button class="ibtn" data-act="qnew">${ic("add-new-create")}New Query</button></span></div>
     <div class="card-b" style="display:grid;gap:10px">${shown.length ? shown.map(q => qCard(s._id, q)).join("") : `<span class="muted">No ${f === "all" ? "" : f + " "}queries on this subject.</span>`}</div></div>`;
+}
+
+/* ---------- ONE PANEL: Details | Queries | Audit Trail (0.19.0) ----------
+   The visit panel and a new object panel share three tabs. The object panel opens from the ⋮ menu on the subject,
+   a series (acquisition), a file or a custom info field; its breadcrumb walks back up to the visit and the subject,
+   the same way Flywheel's attribute audit trail does. Audit Trail reads Flywheel's change log
+   (GET /api/changes/{type}/{id}, and /fields/{field} for one field) and adds the query events from the threads. */
+const PTABS = [["details", "Details"], ["queries", "Queries"], ["audit", "Audit Trail"]];
+const tgtKey = t => t.type === "field" ? `field:${t.ctype}:${t.cid}:${t.field}` : t.type + ":" + t.id;
+function qHere(t) {
+  return q => { const x = q.target || {};
+    if (t.type === "field") return x.type === "field" && x.cid === t.cid && x.field === t.field;
+    if (t.type === "session") return x.id === t.id || (x.type === "field" && x.cid === t.id) || (x.type === "job" && q.home && q.home.id === t.id);
+    if (t.type === "subject") return x.type === "subject" || (x.type === "field" && x.cid === t.id);
+    if (t.type === "acquisition") return x.id === t.id || (x.type === "field" && x.cid === t.id);
+    return x.id === t.id; };
+}
+/* Queries on things inside the object (a visit's series, files and fields; a series' files; everything under a subject). */
+function qInside(t) {
+  return q => { if (qHere(t)(q)) return false; const x = q.target || {};
+    if (t.type === "session") return qInSession(q, t.id);
+    if (t.type === "acquisition") return x.acq === t.id;
+    if (t.type === "subject") return true;
+    return false; };
+}
+function ptabs(t) {
+  const n = qOf(S.subj).filter(q => qHere(t)(q) || qInside(t)(q)).filter(q => q.status === "open").length;
+  return `<nav class="tabs ptabs" role="tablist">${PTABS.map(([k, l]) => `<button class="tab ${(S.ptab || "details") === k ? "on" : ""}" role="tab" aria-selected="${(S.ptab || "details") === k}" data-ptab="${k}">${l}${k === "queries" && n ? ` <span class="fl info">${n}</span>` : ""}</button>`).join("")}</nav>`;
+}
+const kebab = (spec, title) => `<button class="kebab" aria-haspopup="menu" aria-expanded="${!!(S.menu && S.menu.spec === spec)}" data-menu="${esc(spec)}" aria-label="${esc(title || "More")}" title="${esc(title || "Queries, audit trail")}">⋮</button>`;
+/* spec: type|id|label|extra... — subject|sid|label · acquisition|aid|label|zid · file|aid/name|name|zid|aid|fileId · field|ctype|cid|path */
+function specToTarget(spec) {
+  const p = spec.split("|");
+  if (p[0] === "subject") return { type: "subject", id: p[1], label: p[2] || "Subject" };
+  if (p[0] === "session") return { type: "session", id: p[1], label: p[2] };
+  if (p[0] === "acquisition") return { type: "acquisition", id: p[1], label: p[2], zid: p[3] };
+  if (p[0] === "file") return { type: "file", id: p[1], label: p[2], zid: p[3], acq: p[4], file_id: p[5] };
+  if (p[0] === "field") return { type: "field", ctype: p[1], cid: p[2], field: p[3], id: p[2] + "#" + p[3], label: p[3], zid: p[1] === "session" ? p[2] : p[4] || undefined };
+  return null;
+}
+function openObj(t, tab) {
+  if (t.type === "session") { const c = visitsFor(S.subj).find(c => c.z && c.z._id === t.id); S.obj = null; S.pane = { z: c ? c.key : t.id, r: null }; }
+  else { S.obj = t; S.pane = null; }
+  S.job = null; S.ptab = tab || "details"; S.menu = null; drawMenu(); render();
+}
+/* ---- ⋮ menu ---- */
+function drawMenu() {
+  let h = document.getElementById("menuHost"); if (!h) { h = document.createElement("div"); h.id = "menuHost"; document.body.appendChild(h); }
+  if (!S.menu) { h.innerHTML = ""; return; }
+  const m = S.menu, t = specToTarget(m.spec);
+  h.innerHTML = `<div class="kmenu" role="menu" style="left:${Math.round(m.x)}px;top:${Math.round(m.y)}px"><div class="kmenu-h">${esc(t.type === "field" ? "Field · " + t.label : t.label)}</div>
+    <button role="menuitem" data-mi="queries">${ic("information-circle")}Queries</button><button role="menuitem" data-mi="audit">${ic("rotate-refresh")}Audit Trail</button><button role="menuitem" data-mi="raise">${ic("add-new-create")}Raise Query</button>${t.type !== "field" ? `<button role="menuitem" data-mi="details">${ic("open")}Details</button>` : ""}</div>`;
+  const el = h.firstElementChild, r = el.getBoundingClientRect();
+  if (r.right > innerWidth - 8) el.style.left = Math.max(8, innerWidth - r.width - 8) + "px";
+  if (r.bottom > innerHeight - 8) el.style.top = Math.max(8, m.y - r.height - 32) + "px";
+  const f = el.querySelector("button"); if (f) f.focus();
+}
+document.addEventListener("click", e => {
+  const k = e.target.closest("[data-menu]");
+  if (k) { e.stopPropagation(); e.preventDefault(); const r = k.getBoundingClientRect(); S.menu = S.menu && S.menu.spec === k.dataset.menu ? null : { spec: k.dataset.menu, x: r.left, y: r.bottom + 4 }; drawMenu(); return; }
+  const mi = e.target.closest("[data-mi]");
+  if (mi && S.menu) { e.stopPropagation(); const t = specToTarget(S.menu.spec), a = mi.dataset.mi; S.menu = null; drawMenu();
+    if (a === "raise") { openObj(t, "queries"); S.qDraft = { sid: S.subj, target: t, category: "Other", text: "", inPanel: true, value: fieldValue(t) }; render(); return; }
+    openObj(t, a); return; }
+  if (S.menu && !e.target.closest(".kmenu")) { S.menu = null; drawMenu(); }
+  const pt = e.target.closest("[data-ptab]");
+  if (pt) { e.stopPropagation(); S.ptab = pt.dataset.ptab; render(); return; }
+  const ob = e.target.closest("[data-obj]");
+  if (ob) { e.stopPropagation(); e.preventDefault(); const [spec, tab] = ob.dataset.obj.split("@"); openObj(specToTarget(spec), tab || S.ptab); return; }
+  const qo = e.target.closest("[data-qopen]");
+  if (qo) { e.stopPropagation(); const q = qOf(S.subj).find(x => x.id === qo.dataset.qopen); if (!q) return; const t = q.target || {};
+    if (t.type === "job") { const c = q.home && q.home.type === "session" ? q.home : null; if (c) openObj({ type: "session", id: c.id }, "queries"); else openObj({ type: "subject", id: S.subj, label: "Subject" }, "queries"); return; }
+    openObj(t.type === "subject" ? { type: "subject", id: S.subj, label: (S.subjects.find(s => s._id === S.subj) || {}).label } : t, "queries"); return; }
+  const pf = e.target.closest("[data-pqfilt]");
+  if (pf) { e.stopPropagation(); S.pqFilt = pf.dataset.pqfilt; render(); return; }
+  const raw = e.target.closest("[data-araw]");
+  if (raw) { e.stopPropagation(); S.auditRaw[raw.dataset.araw] = !S.auditRaw[raw.dataset.araw]; render(); return; }
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && S.menu) { e.stopImmediatePropagation(); S.menu = null; drawMenu(); } }, true);
+/* ---- values ---- */
+function getPath(o, p) { return String(p).split(".").reduce((a, k) => a == null ? a : a[k], o); }
+function fieldContainer(t) {
+  const d = S.detail[S.subj] || {};
+  if (t.ctype === "subject") return d.subject || S.subjects.find(s => s._id === S.subj);
+  if (t.ctype === "session") return S.sessions.find(z => z._id === t.cid);
+  if (t.ctype === "acquisition") return Object.values(d.acqs || {}).flat().find(a => a._id === t.cid);
+  return null;
+}
+function fieldValue(t) { if (!t || t.type !== "field") return undefined; const c = fieldContainer(t); const v = c && getPath(c.info || {}, t.field); return v == null ? undefined : (typeof v === "object" ? JSON.stringify(v) : v); }
+/* ---- the shared panel body for queries ---- */
+function queriesPanel(t) {
+  const sid = S.subj, all = qOf(sid), here = all.filter(qHere(t)), f = S.pqFilt || "open";
+  const cnt = k => here.filter(q => k === "all" || q.status === k).length;
+  const shown = here.filter(q => f === "all" || q.status === f).sort((a, b) => String(b.raised_at).localeCompare(String(a.raised_at)));
+  const draft = S.qDraft && S.qDraft.inPanel && S.qDraft.sid === sid ? composer(sid) : "";
+  const raiseSpec = t.type === "field" ? `field|${t.ctype}|${t.cid}|${t.field}` : t.type === "file" ? `file|${t.id}|${t.label}|${t.zid || ""}|${t.acq}|${t.file_id || ""}` : `${t.type}|${t.id}|${t.label || ""}${t.zid ? "|" + t.zid : ""}`;
+  const inside = all.filter(q => qInside(t)(q) && q.status !== "closed"), elsewhere = all.filter(q => !qHere(t)(q) && !qInside(t)(q) && q.status !== "closed");
+  const row = q => `<div class="qsug"><span class="qst ${q.status}">${esc(q.status)}</span><b>${esc(where(q))}</b><span class="muted">${esc(q.category || "")} · ${ago(q.raised_at)}</span><span style="flex:1"></span><button class="ibtn" data-qopen="${esc(q.id)}">Open</button></div>`;
+  const where = q => { const x = q.target || {}; return x.type === "subject" ? "Subject" : x.type === "field" ? "Field · " + x.label : x.type === "job" ? "Job · " + (x.label || "") : x.label || x.id; };
+  const sLabel = (S.subjects.find(s => s._id === sid) || {}).label || "";
+  return `<section class="psec"><div class="psec-h"><h4>Queries on ${esc(t.type === "subject" ? "this subject" : t.type === "field" ? "field " + t.label : t.label || "this")}</h4><span style="flex:1"></span>
+      <span class="fchips">${[["open", "Open"], ["answered", "Answered"], ["closed", "Closed"], ["all", "All"]].map(([k, l]) => `<button class="fchip ${f === k ? "on" : ""}" data-pqfilt="${k}">${l}<b>${cnt(k)}</b></button>`).join("")}</span>
+      <button class="ibtn" data-praise="${esc(raiseSpec)}">${ic("add-new-create")}Raise Query</button></div>
+    ${t.type === "field" ? `<div class="src" style="font-family:var(--font-ui)">Value now: <b class="mono" style="color:var(--ink)">${esc(String(fieldValue(t) ?? "—"))}</b></div>` : ""}
+    ${draft}
+    ${shown.length ? shown.map(q => qCard(sid, q)).join("") : `<span class="muted">No ${f === "all" ? "" : f + " "}queries here.</span>`}</section>
+    ${inside.length ? `<section class="psec"><h4>Open inside ${esc(t.type === "subject" ? "this subject" : t.type === "session" ? "this visit" : "this series")}</h4>${inside.slice(0, 20).map(row).join("")}</section>` : ""}
+    ${elsewhere.length ? `<section class="psec"><h4>Open elsewhere on ${esc(sLabel)}</h4>${elsewhere.slice(0, 12).map(row).join("")}</section>` : ""}`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-praise]"); if (!b) return; e.stopPropagation(); const t = specToTarget(b.dataset.praise); S.qDraft = { sid: S.subj, target: t, category: "Other", text: "", inPanel: true, value: fieldValue(t) }; S.ptab = "queries"; render(); const x = document.querySelector('.pane [data-qf="text"]'); if (x) x.focus(); }, true);
+/* ---- audit trail ---- */
+function auditSrc(t) {
+  if (t.type === "field") return { key: tgtKey(t), path: `/api/changes/${t.ctype}/${t.cid}/fields/${encodeURIComponent("info." + t.field)}`, home: t.ctype + ":" + t.cid };
+  if (t.type === "file") return { key: tgtKey(t), path: t.file_id ? `/api/changes/file/${t.file_id}` : null, home: "acquisition:" + t.acq };
+  return { key: tgtKey(t), path: `/api/changes/${t.type}/${t.id}`, home: t.type + ":" + t.id };
+}
+async function loadAudit(t) {
+  const a = auditSrc(t); S.audit[a.key] = { loading: true };
+  if (!a.path) { S.audit[a.key] = { err: "This file has no file id to look up." }; render(); return; }
+  try { const r = await api(a.path); S.audit[a.key] = { changes: (r && (r.changes || (Array.isArray(r) ? r : []))) || [], on: r && r.audit_trail_enabled }; }
+  catch (e) { S.audit[a.key] = { err: (e && (e.status || e.statusCode)) ? `Flywheel answered ${e.status || e.statusCode}` : String((e && e.message) || e) }; }
+  render();
+}
+function patchPaths(p) {
+  if (!p) return [];
+  if (Array.isArray(p)) return p.map(o => (o && o.path ? String(o.path).replace(/^\//, "").replace(/\//g, ".") : "")).filter(Boolean);
+  const out = []; (function walk(o, pre, d) { Object.entries(o || {}).forEach(([k, v]) => { const key = pre ? pre + "." + k : k; if (v && typeof v === "object" && !Array.isArray(v) && d < 2 && Object.keys(v).length) walk(v, key, d + 1); else out.push(key); }); })(p, "", 0);
+  return out;
+}
+const originLabel = o => !o ? "unknown" : o.type === "job" ? "Gear job " + String(o.id || "").slice(-6) : o.type === "user" ? (o.id || "user") : (o.type || "") + " " + (o.id || "");
+function auditPanel(t) {
+  const a = auditSrc(t), st = S.audit[a.key];
+  if (!st) setTimeout(() => loadAudit(t), 0);
+  const qs = qOf(S.subj).filter(qHere(t));
+  const qev = qs.flatMap(q => (q.thread || []).map(m => ({ at: m.at, q: true, who: m.by || "", what: `${q.id} ${{ raise: "raised", answer: "answered", close: "closed", reopen: "reopened", note: "note added" }[m.kind] || m.kind}`, text: m.text })));
+  const ch = (st && st.changes || []).map((c, i) => { const paths = patchPaths(c.patch), qp = paths.some(p => /fw_query/.test(p)); return { at: c.created, i, who: originLabel(c.origin), what: (c.method || "change").toLowerCase().replace(/_/g, " "), paths: paths.filter(p => !/fw_query/.test(p)), qp, val: c.patch === undefined ? c.value : undefined, raw: c, reason: c.reason }; }).filter(r => !(r.qp && !r.paths.length && t.type !== "field" && qev.length));
+  const rows = qev.concat(ch).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const note = st && st.err ? `<div class="alert"><span>Couldn't read Flywheel's change log (${esc(st.err)}). Query events below still come from the query threads.</span></div>` : st && st.loading ? `<div class="loading"><span class="spin"></span>Reading the change log…</div>` : "";
+  return `<section class="psec"><div class="psec-h"><h4>Audit trail · ${esc(t.type === "field" ? "field " + t.label : t.label || t.type)}</h4><span style="flex:1"></span><span class="src">Flywheel change log + query events</span></div>${note}
+    ${rows.length ? `<ol class="atl">${rows.map(r => r.q ? `<li class="q"><span class="d">${dt(r.at)}</span><div><b>${esc(r.what)}</b> <span class="muted">· ${esc(r.who)}</span>${r.text ? `<div class="t">${esc(r.text)}</div>` : ""}</div></li>`
+      : `<li><span class="d">${dt(r.at)}</span><div><b>${esc(r.what)}</b> <span class="muted">· ${esc(r.who)}</span>${r.paths.length ? `<div class="t">${r.paths.slice(0, 6).map(p => `<span class="mono">${esc(p)}</span>`).join(", ")}${r.paths.length > 6 ? ` +${r.paths.length - 6}` : ""}</div>` : ""}${r.qp ? `<div class="t">Query records updated in custom info</div>` : ""}${r.val !== undefined ? `<div class="t">Value: <span class="mono">${esc(typeof r.val === "object" ? JSON.stringify(r.val) : String(r.val))}</span></div>` : ""}${r.reason ? `<div class="t">Reason: ${esc(typeof r.reason === "string" ? r.reason : JSON.stringify(r.reason))}</div>` : ""}<button class="lnkbtn" data-araw="${esc(a.key + "#" + r.i)}">${S.auditRaw[a.key + "#" + r.i] ? "Hide" : "Show"} raw</button>${S.auditRaw[a.key + "#" + r.i] ? `<pre>${esc(JSON.stringify(r.raw, null, 2).slice(0, 3000))}</pre>` : ""}</div></li>`).join("")}</ol>` : st && !st.loading ? `<span class="muted">No recorded changes.</span>` : ""}</section>`;
+}
+/* ---- object panel (subject, series, file, field) ---- */
+function objPaneRaw(host) {
+  const t = S.obj, s = S.subjects.find(x => x._id === S.subj), d = S.detail[S.subj] || {};
+  const col = t.zid ? visitsFor(S.subj).find(c => c.z && c.z._id === t.zid) : null, z = col && col.z;
+  const acq = t.type === "acquisition" ? Object.values(d.acqs || {}).flat().find(a => a._id === t.id) : t.acq ? Object.values(d.acqs || {}).flat().find(a => a._id === t.acq) : t.ctype === "acquisition" ? Object.values(d.acqs || {}).flat().find(a => a._id === t.cid) : null;
+  const file = t.type === "file" && acq ? (acq.files || []).find(f => acq._id + "/" + f.name === t.id) : null;
+  const crumbs = [`<button data-obj="subject|${s._id}|${esc(s.label)}">${esc(s.label)}</button>`];
+  if (z) crumbs.push(`<button data-pane="${col.key}|">${esc(z.label)}</button>`);
+  if (acq && t.type !== "acquisition") crumbs.push(`<button data-obj="acquisition|${acq._id}|${esc(acq.label)}|${z ? z._id : ""}">${esc(acq.label)}</button>`);
+  const self = t.type === "subject" ? "" : t.type === "field" ? "Field · " + t.label : t.label;
+  const nav = `<nav class="bc">${crumbs.map((c, i) => i < crumbs.length - 1 || self ? c : `<b>${esc(s.label)}</b>`).join(ic("chevron-forward", "sep"))}${self ? ic("chevron-forward", "sep") + `<b>${esc(self)}</b>` : ""}</nav>`;
+  const sub = t.type === "subject" ? `Subject · ${(S.sessions.filter(x => (x.subject && x.subject._id === s._id)).length)} sessions` : t.type === "acquisition" ? `Series · ${(acq && acq.files || []).length} files` : t.type === "file" ? `File${file ? " · " + esc(file.type || "") + " · " + fmtSize(file.size) : ""}` : `Custom info field on the ${esc(t.ctype)}`;
+  let body = "";
+  const tab = S.ptab || "details";
+  if (tab === "queries") body = queriesPanel(t);
+  else if (tab === "audit") body = auditPanel(t);
+  else if (t.type === "subject") { const info = (d.subject && d.subject.info) || {}; const keys = Object.keys(info).filter(k => k !== QKEY && k !== QIDX && k !== JKEY);
+    body = `<section class="psec"><h4>Subject</h4><dl class="kv"><dt>Label</dt><dd>${esc(s.label)}</dd><dt>Sex</dt><dd>${esc(s.sex || "—")}</dd><dt>Sessions</dt><dd>${S.sessions.filter(x => x.subject && x.subject._id === s._id).length}</dd><dt>Custom info</dt><dd>${esc(keys.join(", ") || "—")}</dd><dt>Created</dt><dd class="mono">${dt(s.created)}</dd></dl></section>
+      <section class="psec"><h4>Visits</h4>${visitsFor(S.subj).filter(c => c.z).map(c => `<div class="frow" style="border:1px solid var(--line-soft);border-radius:8px"><span>${esc(c.z.label)} <span class="muted">· ${dt(c.z.timestamp || c.z.created).slice(0, 10)}</span></span><span class="acts"><button class="ibtn" data-pane="${c.key}|">Open</button></span></div>`).join("")}</section>`; }
+  else if (t.type === "acquisition") body = `<section class="psec"><h4>Files</h4>${acq ? (acq.files || []).map(f => `<div class="frow"><span class="nm">${esc(f.name)} <span class="muted" style="font-family:var(--font-ui)">· ${esc(f.type || "")} · ${fmtSize(f.size)}</span></span><span class="acts">${kebab(`file|${acq._id}/${f.name}|${f.name}|${z ? z._id : ""}|${acq._id}|${f.file_id || f._id || ""}`, "File: queries, audit trail")}</span></div>`).join("") : `<span class="muted">Loading…</span>`}</section>`;
+  else if (t.type === "file") body = `<section class="psec"><h4>File</h4>${file ? `<dl class="kv"><dt>Name</dt><dd class="mono">${esc(file.name)}</dd><dt>Type</dt><dd>${esc(file.type || "—")}</dd><dt>Modality</dt><dd>${esc(file.modality || "—")}</dd><dt>Classification</dt><dd>${esc(Object.entries(file.classification || {}).map(([k, v]) => k + ": " + [].concat(v).join(", ")).join(" · ") || "—")}</dd><dt>Size</dt><dd>${fmtSize(file.size)}</dd><dt>Created</dt><dd class="mono">${dt(file.created)}</dd></dl>` : `<span class="muted">Loading…</span>`}</section>`;
+  else body = `<section class="psec"><h4>Field</h4><dl class="kv"><dt>Path</dt><dd class="mono">info.${esc(t.field)}</dd><dt>On</dt><dd>${esc(t.ctype)}</dd><dt>Value now</dt><dd class="mono">${esc(String(fieldValue(t) ?? "—"))}</dd></dl></section>`;
+  host.innerHTML = `<aside class="pane" role="dialog" aria-label="${esc(self || s.label)}"><header><div style="display:flex;align-items:center;gap:8px">${nav}<span style="flex:1"></span><button class="tbtn" data-act="closePane" aria-label="Close">${ic("close")}</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="src">${sub}</span></div></header>${ptabs(t)}<div class="body">${body}</div></aside>`;
 }
 
 /* ---------- FERMI (concept) ---------- */
@@ -3926,11 +4228,11 @@ document.addEventListener("click", async e => {
   if (t.dataset.tagedit) { S.tagEdit = t.dataset.tagedit; render(); const i = document.querySelector(`[data-tagin="${CSS.escape(S.tagEdit)}"]`); if (i) i.focus(); return; }
   if (t.dataset.tagadd) { const i = document.querySelector(`[data-tagin="${CSS.escape(t.dataset.tagadd)}"]`); return changeTag(t.dataset.tagadd, i && i.value, true); }
   if (t.dataset.qsug != null) { const q = suggestedQueries(S.subj)[+t.dataset.qsug]; S.qDraft = { sid: S.subj, ...q }; S.tab = "queries"; render(); return; }
-  if (t.dataset.raise) { const [type, id, label, cat, txt] = t.dataset.raise.split("|"); S.qDraft = { sid: S.subj, target: { type, id, label }, category: cat || "Other", text: txt || "" }; S.pane = null; S.tab = "queries"; render(); return; }
+  if (t.dataset.raise) { const [type, id, label, cat, txt] = t.dataset.raise.split("|"); S.qDraft = { sid: S.subj, target: { type, id, label }, category: cat || "Other", text: txt || "" }; if (S.pane || S.obj) { S.qDraft.inPanel = true; S.ptab = "queries"; } else S.tab = "queries"; render(); return; }
   if (t.dataset.qfilt) { S.qFilt = t.dataset.qfilt; render(); return; }
-  if (t.dataset.qreply) { S.qReply = t.dataset.qreply; render(); const x = document.querySelector(`[data-qtext="${CSS.escape(S.qReply)}"]`); if (x) x.focus(); return; }
+  if (t.dataset.qreply) { S.qReply = t.dataset.qreply; const inP = !!t.closest(".pane"); render(); const x = document.querySelector(`${inP ? ".pane " : "#view "}[data-qtext="${CSS.escape(S.qReply)}"]`); if (x) x.focus(); return; }
   if (t.dataset.qtoggle) { S.qOpen[t.dataset.qtoggle] = !S.qOpen[t.dataset.qtoggle]; render(); return; }
-  if (t.dataset.qact) { const x = document.querySelector(`[data-qtext="${CSS.escape(t.dataset.q)}"]`); const txt = x ? x.value.trim() : ""; if (t.dataset.qact === "answer" && !txt) { toast("Write the site's answer first."); return; } S.qReply = null; return actQuery(t.dataset.sid, t.dataset.q, t.dataset.qact, txt || { close: "Closed", reopen: "Re-queried" }[t.dataset.qact]); }
+  if (t.dataset.qact) { const x = t.closest(".qcard") && t.closest(".qcard").querySelector("[data-qtext]"); const txt = x ? x.value.trim() : ""; if (t.dataset.qact === "answer" && !txt) { toast("Write the site's answer first."); return; } S.qReply = null; return actQuery(t.dataset.sid, t.dataset.q, t.dataset.qact, txt || { close: "Closed", reopen: "Re-queried" }[t.dataset.qact]); }
   if (t.dataset.fermi) return fermiAsk(FERMI_SUGGEST.find(x => x[0] === t.dataset.fermi)[1], t.dataset.fermi);
   if (t.dataset.fprop) {
     const [i, j, act] = t.dataset.fprop.split("|"), p = S.fermi.thread[+i].a.props[+j];
@@ -3950,7 +4252,7 @@ document.addEventListener("click", async e => {
   if (a === "qcancel") { S.qDraft = null; render(); }
   if (a === "qraise") {
     const c = S.qDraft, g = k => document.querySelector(`[data-qf="${k}"]`); const [type, id, ...lab] = g("target").value.split("|");
-    const q = { target: { type, id, label: lab.join("|") }, category: g("category").value, text: g("text").value.trim(), drafted_by: c.drafted_by || null };
+    const q = { target: c.target && c.target.id === id ? c.target : { type, id, label: lab.join("|") }, value: c.value, category: g("category").value, text: g("text").value.trim(), drafted_by: c.drafted_by || null };
     if (!q.text) { toast("Write the query text first."); return; }
     t.disabled = true; const r = await raiseQuery(c.sid, q); if (r) { S.qDraft = null; S.qFilt = "open"; render(); } else t.disabled = false;
   }
@@ -3970,14 +4272,14 @@ document.addEventListener("click", async e => {
   if (t.dataset.filt) { S.filt = t.dataset.filt; renderSide(); return; }
   if (t.dataset.subj) { S.subj = t.dataset.subj; S.pane = null; loadSubject(S.subj); return; }
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
-  if (t.dataset.pane != null) { if (t.disabled) return; const [z, r] = t.dataset.pane.split("|"); S.pane = { z, r: r || null }; render(); return; }
+  if (t.dataset.pane != null) { if (t.disabled) return; const [z, r] = t.dataset.pane.split("|"), inPane = !!t.closest(".pane"); S.obj = null; if (r === "queries") { S.pane = { z, r: null }; S.ptab = "queries"; } else { S.pane = { z, r: r || null }; if (!inPane || r) S.ptab = "details"; } render(); return; }
   if (t.dataset.fmeta) { S.fileOpen[t.dataset.fmeta] = !S.fileOpen[t.dataset.fmeta]; render(); return; }
   if (t.dataset.log) { const id = t.dataset.log; const r = await api(`/api/jobs/${id}/logs`, null, { soft: true }); S.logs[id] = r ? (listOf(r.logs || r).map(x => x.msg || x).join("") || JSON.stringify(r).slice(0, 2000)).split("\n").slice(-25).join("\n") : "Log not available through the extension proxy (see Diagnostics)."; render(); return; }
   if (t.dataset.diag != null) { S.diagOpen = S.diagOpen === +t.dataset.diag ? -1 : +t.dataset.diag; render(); return; }
   const a = t.dataset.act;
   if (a === "phi") { S.phi = !S.phi; render(); }
   if (a === "refresh") { S.rad = {}; S.radReal = {}; S.radCohortRun = null; S.radCohort = null; SZ.m = {}; Object.keys(AN_LISTS).forEach(k => delete AN_LISTS[k]); if (!S.project) { S.detail = {}; S.error = null; loadAll(); return; } Object.keys(S.detail).forEach(k => { if (k !== S.subj) delete S.detail[k]; }); S.error = null; lastRefresh = Date.now(); loadAll(true).then(() => toast(S.stale ? "Refresh failed. Showing the last good data." : "Up to date", S.stale ? "error" : "info")); }
-  if (a === "closePane") { S.pane = null; render(); }
+  if (a === "closePane") { S.pane = null; S.obj = null; render(); }
   if (a === "closeJob") { S.job = null; render(); }
   if (a === "jobignore" || a === "jobunignore") { const J = S.jobData[S.job]; if (J && J.job) { t.disabled = true; try { await setJobIgnored(J.job, a === "jobignore"); } catch (er) { toast("Couldn't save: " + (er && er.message || er)); t.disabled = false; } } }
   if (a === "fulllog") { S.fullLog = !S.fullLog; render(); }
@@ -3989,7 +4291,7 @@ document.addEventListener("click", async e => {
   if (a === "copydiag") { const txt = JSON.stringify({ version: VERSION, origin: S.origin, project: S.projectId, calls: S.calls }, null, 2); try { await navigator.clipboard.writeText(txt); toast("Diagnostics copied"); } catch (er) { toast("Copy blocked by the frame. Open Diagnostics and select the text."); } }
 });
 document.addEventListener("input", e => { if (e.target.id === "q") { S.q = e.target.value; renderSide(); } });
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (S.job) { S.job = null; render(); } else if (S.pane) { S.pane = null; render(); } });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (S.job) { S.job = null; render(); } else if (S.pane || S.obj) { S.pane = null; S.obj = null; render(); } });
 let lastRefresh = Date.now(); const softRefresh = () => { if (!S.ext || Date.now() - lastRefresh < 30000) return; lastRefresh = Date.now(); Object.keys(S.detail).forEach(k => { if (k !== S.subj) delete S.detail[k]; }); loadAll(true); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) softRefresh(); });
 window.addEventListener("focus", softRefresh);
